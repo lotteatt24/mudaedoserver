@@ -1661,7 +1661,7 @@ const qDot = i => i.q ? `<span class="qd" tabindex="0" role="button" aria-label=
 const KA = '<svg class="kai" aria-hidden="true"><use href="#ka"/></svg>';
 const picUrl = p => !p ? '' : p.startsWith('a:') ? NET.url(p.slice(2)) : p.startsWith('d:') ? p.slice(2) : '';
 const status = t => { $('status').textContent = t; };
-function reindex(){ byId = new Map(items.map(i => [i.id, i])); }
+function reindex(){ byId = new Map(); const out = []; for (const i of items) { const o = byId.get(i.id); if (o) { for (const [k, v] of Object.entries(i)) if (o[k] == null || o[k] === '') o[k] = v; continue; } byId.set(i.id, i); out.push(i); } if (out.length < items.length) items.splice(0, items.length, ...out); }
 
 /* busca tolerante e franquias */
 let allSeries = [], fsv = '', spOpen = new Set(), spAct = -1, openG = new Set();
@@ -2199,13 +2199,15 @@ async function boot(){
     const docs = snap.docs.filter(x => x.id.startsWith('chunk-')).sort((a, b) => a.id.localeCompare(b.id));
     lastSaved = docs.map(x => JSON.stringify(x.data().items || []));
     const remote = docs.flatMap(x => x.data().items || []).map(i => ({ ...i }));
+    const rawN = remote.length; { const seen = new Map(); for (const i of remote) { const o = seen.get(i.id); if (!o) { seen.set(i.id, i); continue; } for (const [k, v] of Object.entries(i)) if (o[k] == null || o[k] === '') o[k] = v; } remote.length = 0; remote.push(...seen.values()); }
+    const dupFix = remote.length < rawN;
     const xs = snap.docs.find(x => x.id === 'x-series'), xw = snap.docs.find(x => x.id === 'x-wish');
     if (xs) { series = JSON.parse(JSON.stringify(xs.data().series || {})); lastMeta['x-series'] = JSON.stringify({ series }); }
     if (xw) { wish = JSON.parse(JSON.stringify(xw.data().wish || [])); lastMeta['x-wish'] = JSON.stringify({ wish }); }
     const xp = snap.docs.find(x => x.id === 'x-prof');
     if (xp) { prof = cleanProf(xp.data().prof); lastMeta['x-prof'] = JSON.stringify({ prof }); renderTower(); renderTop(); }
     loaded = !snap.metadata.fromCache;
-    if (remote.length || xs || xw) { items = remote; reindex(); cacheLocal(); render(); $('imp').open = !items.length; status('Tudo salvo'); }
+    if (remote.length || xs || xw) { items = remote; reindex(); cacheLocal(); render(); $('imp').open = !items.length; status('Tudo salvo'); if (dupFix && loaded) { lastSaved = lastSaved.map(() => ''); save(); } }
     else if ((items.length || wish.length) && loaded) save();
     else status(loaded ? 'Pronto pra importar' : 'Mostrando a cópia deste navegador');
   } catch (e) { clearTimeout(timer); status('Não consegui abrir o salvamento online. O que você fizer fica neste navegador.'); col = null; }
@@ -3358,7 +3360,7 @@ function colOf(docs){
   const ch = docs.filter(d => d.id.startsWith('chunk-')).sort((a, b) => a.id.localeCompare(b.id));
   const g = id => (docs.find(d => d.id === id) || {}).dados || {};
   const tr = g('x-troca').ids;
-  return { items: ch.flatMap(d => d.dados.items || []), series: g('x-series').series || {}, wish: g('x-wish').wish || [], prof: g('x-prof').prof || null, look: cleanLook(g('x-look').look), troca: new Set(Array.isArray(tr) ? tr.filter(x => typeof x === 'string') : []) };
+  return { items: [...new Map(ch.flatMap(d => d.dados.items || []).map(i => [i.id, i])).values()], series: g('x-series').series || {}, wish: g('x-wish').wish || [], prof: g('x-prof').prof || null, look: cleanLook(g('x-look').look), troca: new Set(Array.isArray(tr) ? tr.filter(x => typeof x === 'string') : []) };
 }
 async function loadFriends(force){
   if (frLoading && !force) return frLoading;
