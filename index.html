@@ -427,7 +427,7 @@ a.card,a.tk{color:inherit;text-decoration:none}
       <button id="dl">Baixar backup</button>
       <button id="cp">Copiar backup</button>
       <label class="chk" style="cursor:pointer"><input type="file" id="up" accept=".json,application/json" multiple hidden><span class="pri" style="border:1px solid var(--line);border-radius:10px;padding:10px 16px;color:var(--ink);font-weight:600">Restaurar de um arquivo</span></label>
-      <button class="dan" id="wipe">Apagar tudo</button>
+      <button class="dan" id="wipe">Apagar minha coleção</button>
     </div>
     <p class="note" style="opacity:.55;font-size:12px;margin:2px 0 0" id="ver">Versão 12/12, 1h30 · <a href="#colecao" id="tutb" style="color:inherit">Como usar</a></p>
     <p class="note" id="bnote">O arquivo leva a coleção inteira, com as fotos.</p>
@@ -3165,7 +3165,7 @@ async function restoreFile(f){
 }
 let wipeArm = false;
 $('wipe').onclick = () => {
-  if (!wipeArm) { wipeArm = true; $('wipe').textContent = 'Clique de novo pra apagar tudo'; setTimeout(() => { wipeArm = false; $('wipe').textContent = 'Apagar tudo'; }, 5000); return; }
+  if (!wipeArm) { wipeArm = true; $('wipe').textContent = 'Clique de novo pra apagar a coleção toda'; setTimeout(() => { wipeArm = false; $('wipe').textContent = 'Apagar tudo'; }, 5000); return; }
   items = []; series = {}; wish = []; prof = PROF0(); renderTower(); reindex(); render(); save(); wipeArm = false; $('wipe').textContent = 'Apagar tudo'; bnote('Coleção apagada.');
 };
 
@@ -3338,8 +3338,8 @@ async function tick(){
   busy = false;
 }
 function resumo(){
-  const its = A.items, fav = its.filter(i => i.fav);
-  const top = (fav.length >= 3 ? fav : [...fav, ...[...its].filter(i => !i.fav).sort((a, b) => (b.k || 0) - (a.k || 0))]).slice(0, 3);
+  const its = A.items;
+  const top = [...its].sort((a, b) => (b.k || 0) - (a.k || 0)).slice(0, 3);
   return { n: its.length, k: its.reduce((s, i) => s + (i.k || 0), 0), s: new Set(its.map(i => i.s)).size, f: its.filter(i => i.pic).length,
     top: top.map(i => ({ n: i.n, p: (i.pic || '').startsWith('a:') ? i.pic.slice(2) : '' })), lk: lkOf() };
 }
