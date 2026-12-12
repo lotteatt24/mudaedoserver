@@ -1313,6 +1313,9 @@ document.addEventListener('click', e => { const a = e.target.closest && e.target
 .pfv{border-radius:20px;margin-top:8px}.pfv.bgx{padding:12px 16px 16px}.pfv.bgx>.fvhd h2,.pfv.bgx>.fvhd .ptw,.pfv.bgx>.pbio,.pfv.bgx>.pvh{color:var(--pvink);text-shadow:0 1px 3px rgb(0 0 0 / .35)}
 .pfv.acc .card{border-color:color-mix(in srgb,var(--ac) 55%,var(--line))}.pfv.acc .card:hover{box-shadow:0 0 18px color-mix(in srgb,var(--ac) 60%,transparent)}.pfv.acc .stat{border-color:color-mix(in srgb,var(--ac) 45%,var(--line))}
 .pcap{height:clamp(120px,24vw,240px);border-radius:18px;overflow:hidden;margin-top:4px;background:var(--chip)}.pcap img{width:100%;height:100%;object-fit:cover;display:block}
+.pav{width:64px;height:64px;border-radius:50%;object-fit:cover;border:3px solid var(--panel);background:var(--chip);box-shadow:0 2px 8px rgb(0 0 0 / .35);flex:none}
+#e-crop label{display:flex;flex-direction:column;gap:2px;font-size:12px}
+#e-crop input[type=range]{width:100%}
 .pcap+.fvhd{margin-top:-22px;padding:0 12px}.pcap+.fvhd h2{background:var(--panel);color:var(--ink)!important;text-shadow:none!important;padding:4px 14px;border-radius:12px}
 .pbio{margin:4px 0 0;font-size:17px;font-style:italic}
 .phero{display:grid;grid-template-columns:minmax(150px,240px) 1fr;gap:18px;align-items:end;background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:16px;margin-top:14px}
@@ -3348,6 +3351,7 @@ function lkOf(){
   const o = {};
   if (fx && (fx.pic || '').startsWith('a:')) o.fx = { n: fx.n, p: fx.pic.slice(2) };
   if (L.capa) o.cp = L.capa;
+  if (L.av) o.av = L.av;
   if (L.ac) o.ac = L.ac;
   o.h = hashStr(JSON.stringify(L) + '|' + [...TROCA].sort().join(','));
   return o;
@@ -3446,8 +3450,8 @@ function renderAmigos(){
   const mine = mineIds(), wk = wishKeys(), op = { own, troca: c.troca, fix: L.fix };
   const vit = L.vit.map(id => byId.get(id)).filter(Boolean);
   el.innerHTML = `<div class="pfv ${cls}" style="${esc(st)}">
-    ${L.capa ? `<div class="pcap"><img alt="" src="${esc(NET.url(L.capa))}"></div>` : ''}
-    <div class="fvhd"><button type="button" class="bk">‹ Amigos</button><h2>@${esc(c.nome)}</h2>${pr ? `<span class="ptw">Torre ${fmt(pr.tower)}${pr.active && pr.active.length ? ` · andares ${pr.active.join(', ')}` : ''}</span>${medals(pr.badges)}` : ''}${own ? '<button type="button" class="pri" id="pved">Editar perfil</button>' : ''}</div>
+    ${L.capa ? `<div class="pcap"><img alt="" src="${esc(NET.url(L.capa))}" style="object-position:${L.cx}% ${L.cy}%;transform:scale(${L.cz / 100});transform-origin:${L.cx}% ${L.cy}%"></div>` : ''}
+    <div class="fvhd"><button type="button" class="bk">‹ Amigos</button>${L.av ? `<img class="pav" alt="" src="${esc(NET.url(L.av))}">` : ''}<h2>@${esc(c.nome)}</h2>${pr ? `<span class="ptw">Torre ${fmt(pr.tower)}${pr.active && pr.active.length ? ` · andares ${pr.active.join(', ')}` : ''}</span>${medals(pr.badges)}` : ''}${own ? '<button type="button" class="pri" id="pved">Editar perfil</button>' : ''}</div>
     ${L.bio ? `<p class="pbio">${esc(L.bio)}</p>` : ''}
     ${hero}${ser}${nums}
     ${vit.length ? `<h3 class="pvh">Vitrine</h3><div class="ffv pvit">${vit.map(i => fcard(i, mine, wk, op)).join('')}</div>` : ''}
@@ -3513,6 +3517,8 @@ function cleanLook(l){
   return {
     fix: s(l.fix, 300), mold: MOLD.includes(l.mold) ? l.mold : '',
     capa: NET.okId(l.capa) ? l.capa : '',
+    cx: Math.min(100, Math.max(0, Math.round(+l.cx))) || (+l.cx === 0 ? 0 : 50), cy: Math.min(100, Math.max(0, Math.round(+l.cy))) || (+l.cy === 0 ? 0 : 50), cz: Math.min(300, Math.max(100, Math.round(+l.cz) || 100)),
+    av: NET.okId(l.av) ? l.av : '',
     bg: { t: ['cor', 'grad'].includes(bg.t) ? bg.t : '', a: HEX.test(bg.a || '') ? bg.a : '#ff5c93', b: HEX.test(bg.b || '') ? bg.b : '#7f5cff' },
     ac: HEX.test(l.ac || '') ? l.ac : '',
     bio: s(l.bio, 90),
@@ -3546,7 +3552,8 @@ function openEditor(){
   w.innerHTML = `<h2>Seu perfil</h2>
     <label>Personagem fixado<input id="e-fix" list="e-own" placeholder="Nenhum" autocomplete="off" value="${esc(labOf(DRAFT.fix))}"></label>
     <label>Moldura<select id="e-mold"><option value="">Nenhuma</option><option value="ouro">Dourada</option><option value="prata">Prata</option><option value="neon">Neon</option><option value="arco">Arco-íris</option><option value="rosa">Rosa kakera</option></select></label>
-    <div class="ef"><span>Capa (imagem ou GIF)</span><div class="erow"><label class="btn">Escolher<input type="file" id="e-capa" accept="image/*" hidden></label><button type="button" id="e-capax">Tirar</button></div></div>
+    <div class="ef"><span>Capa (imagem ou GIF)</span><div class="erow"><label class="btn">Escolher<input type="file" id="e-capa" accept="image/*" hidden></label><button type="button" id="e-capax">Tirar</button></div><div id="e-crop"><label>Recorte: lado<input type="range" id="e-cx" min="0" max="100" value="${DRAFT.cx}"></label><label>Recorte: altura<input type="range" id="e-cy" min="0" max="100" value="${DRAFT.cy}"></label><label>Zoom<input type="range" id="e-cz" min="100" max="300" value="${DRAFT.cz}"></label></div></div>
+    <div class="ef"><span>Foto de perfil (imagem ou GIF)</span><div class="erow"><label class="btn">Escolher<input type="file" id="e-av" accept="image/*" hidden></label><button type="button" id="e-avx">Tirar</button></div></div>
     <label>Fundo<select id="e-bgt"><option value="">Padrão</option><option value="cor">Cor</option><option value="grad">Gradiente</option></select></label>
     <div class="erow" id="e-bgc"><input type="color" id="e-bga" value="${DRAFT.bg.a}"><input type="color" id="e-bgb" value="${DRAFT.bg.b}"></div>
     <div class="esw" id="e-sw">${GRADS.map(([a, b]) => `<button type="button" data-a="${a}" data-b="${b}" style="background:linear-gradient(135deg,${a},${b})" aria-label="Gradiente"></button>`).join('')}</div>
@@ -3561,7 +3568,7 @@ function openEditor(){
   document.body.appendChild(w);
   $('e-mold').value = DRAFT.mold; $('e-bgt').value = DRAFT.bg.t; $('e-ser').value = DRAFT.ser; if ($('e-ser').value !== DRAFT.ser) $('e-ser').value = '';
   const msg = t => { w.querySelector('.olm').textContent = t; };
-  const upd = () => { DRAFT = cleanLook(DRAFT); $('e-bgc').hidden = !DRAFT.bg.t; $('e-bgb').hidden = DRAFT.bg.t !== 'grad'; $('e-sw').hidden = DRAFT.bg.t !== 'grad'; vlist(); renderKeep(); };
+  const upd = () => { DRAFT = cleanLook(DRAFT); $('e-crop').hidden = !DRAFT.capa; $('e-bgc').hidden = !DRAFT.bg.t; $('e-bgb').hidden = DRAFT.bg.t !== 'grad'; $('e-sw').hidden = DRAFT.bg.t !== 'grad'; vlist(); renderKeep(); };
   const vlist = () => { $('e-vl').innerHTML = DRAFT.vit.map(id => `<span>${esc(labOf(id))}<button type="button" data-id="${esc(id)}" aria-label="Tirar">×</button></span>`).join(''); };
   $('e-fix').onchange = () => { const v = $('e-fix').value.trim(); if (!v) { DRAFT.fix = ''; upd(); return; } const id = byLab.get(v); if (id) { DRAFT.fix = id; msg(''); upd(); } else msg('Escolha um personagem da lista.'); };
   $('e-mold').onchange = () => { DRAFT.mold = $('e-mold').value; upd(); };
@@ -3572,6 +3579,14 @@ function openEditor(){
     msg('Enviando…'); try { DRAFT.capa = await NET.upload(f); msg(''); upd(); } catch (err) { msg(err.message || 'Não deu certo.'); }
   };
   $('e-capax').onclick = () => { DRAFT.capa = ''; upd(); };
+  for (const k of ['cx', 'cy', 'cz']) $('e-' + k).oninput = () => { DRAFT[k] = +$('e-' + k).value; upd(); };
+  $('e-av').onchange = async e => {
+    const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+    if (!f.type.startsWith('image/')) { msg('Escolha uma imagem ou GIF.'); return; }
+    if (f.size > 6 * 1024 * 1024) { msg('Passa de 6 MB. Tente uma menor.'); return; }
+    msg('Enviando…'); try { DRAFT.av = await NET.upload(f); msg(''); upd(); } catch (err) { msg(err.message || 'Não deu certo.'); }
+  };
+  $('e-avx').onclick = () => { DRAFT.av = ''; upd(); };
   $('e-bgt').onchange = () => { DRAFT.bg.t = $('e-bgt').value; upd(); };
   $('e-bga').oninput = () => { DRAFT.bg.a = $('e-bga').value; upd(); };
   $('e-bgb').oninput = () => { DRAFT.bg.b = $('e-bgb').value; upd(); };
