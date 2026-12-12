@@ -399,7 +399,7 @@ a.card,a.tk{color:inherit;text-decoration:none}
 
   <section id="pane-amigos" hidden><div id="amg"></div></section>
   <section id="pane-duplas" hidden>
-    <form id="dform" class="dform"><input id="da" list="dlist" placeholder="Um personagem" autocomplete="off"><span class="dplus">+</span><input id="db" list="dlist" placeholder="O outro" autocomplete="off"><button class="pri" type="submit">Juntar</button></form>
+    <form id="dform" class="dform"><div id="dins" class="dins"><input id="da" list="dlist" placeholder="Um personagem" autocomplete="off"><input id="db" list="dlist" placeholder="Outro" autocomplete="off"></div><button type="button" id="dmore" class="dmore" aria-label="Mais um personagem">+</button><button class="pri" type="submit">Juntar</button></form>
     <datalist id="dlist"></datalist><p class="olm" id="dmsg" role="alert"></p>
     <div id="dps" class="dps"></div>
   </section>
@@ -1308,11 +1308,10 @@ document.addEventListener('click', e => { const a = e.target.closest && e.target
 .ftb{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;margin-top:12px}@media(max-width:600px){.ftb{grid-template-columns:1fr 1fr}.ftb input{grid-column:1/-1}}
 .ftg{font-style:normal;font-size:11px;border-radius:999px;padding:1px 8px;background:var(--chip)}.ftg.eu{color:#2fbf71}.ftg.ws{color:#e9b93a}
 .wwho{display:block;font-style:normal;font-size:12px;color:#2fbf71}
-.dform{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) auto;gap:8px;align-items:center;margin-top:16px}.dplus{color:var(--mute);font-weight:700}
-@media(max-width:600px){.dform{grid-template-columns:1fr}.dplus{display:none}}
+.dform{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:16px}.dins{display:flex;flex-wrap:wrap;gap:8px;flex:1 1 100%}.dins input{flex:1 1 200px;min-width:0}.dmore{min-width:44px;font-size:20px;font-weight:700;padding:0 14px}.dform .pri{margin-left:auto}
 .dps{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px;margin-top:12px}
 .dp{position:relative;background:var(--panel);border:1px solid var(--line);border-radius:16px;overflow:hidden}
-.dpr{display:grid;grid-template-columns:1fr 1fr}.dh{display:flex;flex-direction:column}
+.dpr{display:grid;grid-template-columns:repeat(var(--n,2),minmax(0,1fr))}.dp.big{grid-column:span 2}@media(max-width:700px){.dp.big{grid-column:auto}}.dh{display:flex;flex-direction:column}
 .dph{aspect-ratio:2/3;background:var(--chip);position:relative;display:grid;place-items:center;overflow:hidden}.dph img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.dph .ini{font-size:40px;font-weight:800;color:var(--mute);opacity:.55}
 .dnm{padding:8px 10px 10px}.dnm b{display:block;font-size:14px;line-height:1.25}.dnm span{display:block;color:var(--mute);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.dnm em{display:block;font-style:normal;font-size:12px;color:#2fbf71;margin-top:2px}
 .dx{position:absolute;top:8px;right:8px;width:30px;min-height:30px;padding:0;border-radius:50%;background:rgb(0 0 0 / .55);color:#fff;border:0;font-size:18px}
@@ -1456,7 +1455,7 @@ const NET = (() => {
     },
     url: p => base + '/storage/v1/object/public/fotos/' + p,
     duplas: () => rest('GET', 'duplas?select=id,a,b,por,em&order=em.desc'),
-    duplaAdd: (a, b) => rest('POST', 'duplas', { a, b, por: me.id }, 'return=representation').then(r => r && r[0]),
+    duplaAdd: l => rest('POST', 'duplas', { a: l[0], b: l.slice(1), por: me.id }, 'return=representation').then(r => r && r[0]),
     duplaDel: id => rest('DELETE', `duplas?id=eq.${enc(id)}`)
   };
 
@@ -1490,7 +1489,7 @@ const NET = (() => {
     put: async (path, blob) => { if (DEMO.blobs[path]) return; DEMO.blobs[path] = await new Promise(r => { const f = new FileReader(); f.onload = () => r(f.result); f.readAsDataURL(blob); }); },
     url: p => DEMO.blobs[p] || '',
     duplas: async () => DEMO.duplas.slice(),
-    duplaAdd: async (a, b) => { const d = { id: Date.now(), a, b, por: me.id, em: new Date().toISOString() }; DEMO.duplas.unshift(d); return d; },
+    duplaAdd: async l => { const d = { id: Date.now(), a: l[0], b: l.slice(1), por: me.id, em: new Date().toISOString() }; DEMO.duplas.unshift(d); return d; },
     duplaDel: async id => { DEMO.duplas = DEMO.duplas.filter(d => d.id !== id); }
   };
   const B = mode === 'sb' ? SB : mode === 'demo' ? DM : null;
@@ -1514,7 +1513,7 @@ const NET = (() => {
     perfis: () => B.perfis(), docs: uid => B.docs(uid), resumo: r => B.resumo(r),
     doc: (uid, id) => B.doc(uid, id), docSet: (id, d) => B.docSet(id, d), rpc: (n, a) => B.rpc(n, a),
     fotos: () => B.fotos(), fotoSet: (l, e) => B.fotoSet(l, e),
-    duplas: () => B.duplas(), duplaAdd: (a, b) => B.duplaAdd(a, b), duplaDel: id => B.duplaDel(id)
+    duplas: () => B.duplas(), duplaAdd: l => B.duplaAdd(l), duplaDel: id => B.duplaDel(id)
   };
   /* o app pede estas peças como pedia ao Claude */
   const never = new Promise(() => {});
@@ -3678,18 +3677,27 @@ function half(x){
   const u = picOf(x.id), o = owners(x.id);
   return `<div class="dh"><div class="dph">${u ? `<img alt="" loading="lazy" src="${esc(u)}">` : `<span class="ini">${esc(x.n.slice(0, 1))}</span>`}</div><div class="dnm"><b>${esc(x.n)}</b><span>${esc(x.s)}</span><em>${o.length ? '@' + o.map(esc).join(', @') : 'ninguém tem'}</em></div></div>`;
 }
+const membros = d => [d.a, ...(Array.isArray(d.b) ? d.b : [d.b])].filter(x => x && typeof x.n === 'string' && typeof x.id === 'string');
 function renderDuplas(){
   cands();
-  $('dps').innerHTML = DUP.length ? DUP.map(d => `<div class="dp" data-d="${esc(d.id)}"><div class="dpr">${half(d.a)}${half(d.b)}</div>${d.por === ME.id ? `<button type="button" class="dx" aria-label="Apagar dupla">×</button>` : ''}</div>`).join('') : '<div class="empty">Nenhuma dupla ainda.</div>';
+  $('dps').innerHTML = DUP.length ? DUP.map(d => { const m = membros(d), c = m.length <= 3 ? m.length : m.length === 4 ? 2 : 3; return `<div class="dp${m.length > 2 ? ' big' : ''}" data-d="${esc(d.id)}"><div class="dpr" style="--n:${c}">${m.map(half).join('')}</div>${d.por === ME.id ? `<button type="button" class="dx" aria-label="Apagar">×</button>` : ''}</div>`; }).join('') : '<div class="empty">Nenhuma dupla ainda.</div>';
 }
 async function loadDuplas(){ try { DUP = await NET.duplas(); } catch (e) {} if (cur() === 'duplas') renderDuplas(); }
 $('dform').onsubmit = async e => {
   e.preventDefault();
-  const a = CAND.get($('da').value.trim()), b = CAND.get($('db').value.trim()), m = $('dmsg');
-  if (!a || !b) { m.textContent = 'Escolha os dois da lista.'; return; }
-  if (a.id === b.id) { m.textContent = 'Escolha dois diferentes.'; return; }
+  const m = $('dmsg'), ins = [...document.querySelectorAll('#dins input')], vals = ins.map(i => i.value.trim()).filter(Boolean);
+  const l = vals.map(v => CAND.get(v));
+  if (l.length < 2 || l.some(x => !x)) { m.textContent = l.length < 2 ? 'Escolha pelo menos dois da lista.' : 'Escolha da lista.'; return; }
+  if (new Set(l.map(x => x.id)).size !== l.length) { m.textContent = 'Tem personagem repetido.'; return; }
   m.textContent = '';
-  try { const d = await NET.duplaAdd(a, b); if (d) DUP.unshift(d); $('da').value = ''; $('db').value = ''; renderDuplas(); } catch (err) { m.textContent = err.message; }
+  try { const d = await NET.duplaAdd(l); if (d) DUP.unshift(d); dReset(); renderDuplas(); } catch (err) { m.textContent = err.message; }
+};
+const DMAX = 10;
+function dReset(){ const b = $('dins'); [...b.querySelectorAll('input')].forEach((i, k) => { if (k > 1) i.remove(); else i.value = ''; }); $('dmore').hidden = false; }
+$('dmore').onclick = () => {
+  const b = $('dins'), n = b.querySelectorAll('input').length; if (n >= DMAX) return;
+  const i = document.createElement('input'); i.setAttribute('list', 'dlist'); i.autocomplete = 'off'; i.placeholder = 'Mais um'; b.appendChild(i); i.focus();
+  if (n + 1 >= DMAX) $('dmore').hidden = true;
 };
 $('dps').addEventListener('click', async e => {
   const x = e.target.closest('.dx'); if (!x) return;
