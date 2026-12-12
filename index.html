@@ -429,7 +429,7 @@ a.card,a.tk{color:inherit;text-decoration:none}
       <label class="chk" style="cursor:pointer"><input type="file" id="up" accept=".json,application/json" multiple hidden><span class="pri" style="border:1px solid var(--line);border-radius:10px;padding:10px 16px;color:var(--ink);font-weight:600">Restaurar de um arquivo</span></label>
       <button class="dan" id="wipe">Apagar minha coleção</button>
     </div>
-    <p class="note" style="opacity:.55;font-size:12px;margin:2px 0 0" id="ver">Versão 12/12, 1h30 · <a href="#colecao" id="tutb" style="color:inherit">Como usar</a></p>
+    <p class="note" style="opacity:.55;font-size:12px;margin:2px 0 0" id="ver">Versão 12/12, 22h50 · <a href="#colecao" id="tutb" style="color:inherit">Como usar</a></p>
     <p class="note" id="bnote">O arquivo leva a coleção inteira, com as fotos.</p>
     <label class="mename">Seu nome no Discord <input id="mename" autocomplete="off" spellcheck="false"></label>
   </section>
@@ -1317,8 +1317,8 @@ document.addEventListener('click', e => { const a = e.target.closest && e.target
 .dnm{padding:8px 10px 10px}.dnm b{display:block;font-size:14px;line-height:1.25}.dnm span{display:block;color:var(--mute);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.dnm em{display:block;font-style:normal;font-size:12px;color:#2fbf71;margin-top:2px}
 .dx{position:absolute;top:8px;right:8px;width:30px;min-height:30px;padding:0;border-radius:50%;background:rgb(0 0 0 / .55);color:#fff;border:0;font-size:18px}
 .pf{position:relative;overflow:hidden}.pf[style]{border-color:var(--ac)}.pf.hascp{padding-top:72px}.pcp{position:absolute;left:0;right:0;top:0;height:64px;width:100%;object-fit:cover}
-.pv{border-radius:20px;margin-top:8px}.pv.bgx{padding:12px 16px 16px}.pv.bgx>.fvhd h2,.pv.bgx>.fvhd .ptw,.pv.bgx>.pbio,.pv.bgx>.pvh{color:var(--pvink);text-shadow:0 1px 3px rgb(0 0 0 / .35)}
-.pv.acc .card{border-color:color-mix(in srgb,var(--ac) 55%,var(--line))}.pv.acc .card:hover{box-shadow:0 0 18px color-mix(in srgb,var(--ac) 60%,transparent)}.pv.acc .stat{border-color:color-mix(in srgb,var(--ac) 45%,var(--line))}
+.pfv{border-radius:20px;margin-top:8px}.pfv.bgx{padding:12px 16px 16px}.pfv.bgx>.fvhd h2,.pfv.bgx>.fvhd .ptw,.pfv.bgx>.pbio,.pfv.bgx>.pvh{color:var(--pvink);text-shadow:0 1px 3px rgb(0 0 0 / .35)}
+.pfv.acc .card{border-color:color-mix(in srgb,var(--ac) 55%,var(--line))}.pfv.acc .card:hover{box-shadow:0 0 18px color-mix(in srgb,var(--ac) 60%,transparent)}.pfv.acc .stat{border-color:color-mix(in srgb,var(--ac) 45%,var(--line))}
 .pcap{height:clamp(120px,24vw,240px);border-radius:18px;overflow:hidden;margin-top:4px;background:var(--chip)}.pcap img{width:100%;height:100%;object-fit:cover;display:block}
 .pcap+.fvhd{margin-top:-22px;padding:0 12px}.pcap+.fvhd h2{background:var(--panel);color:var(--ink)!important;text-shadow:none!important;padding:4px 14px;border-radius:12px}
 .pbio{margin:4px 0 0;font-size:17px;font-style:italic}
@@ -3092,7 +3092,7 @@ async function fullBackup(){
   let at = 0, done = 0;
   await Promise.all(Array.from({ length: 6 }, async () => { while (at < todo.length) { const [o, k] = todo[at++]; o[k] = await picData(o[k], cache); if (++done % 20 === 0) bnote(`Juntando as fotos: ${fmt(done)} de ${fmt(todo.length)}…`); } }));
   const miss = its.filter(i => i.pic && i.pic.startsWith('a:')).length;
-  const LIM = 25e6, groups = []; let cur = [], size = 0;
+  const LIM = Infinity, groups = []; let cur = [], size = 0;
   for (const i of its) { const n = (i.pic || '').length + 400; if (size + n > LIM && cur.length) { groups.push(cur); cur = []; size = 0; } cur.push(i); size += n; }
   groups.push(cur);
   const head = { app: 'mudae-colecao', v: 1, salvoEm: new Date().toLocaleString('pt-BR') };
@@ -3443,7 +3443,7 @@ function renderAmigos(){
   const nums = L.num ? `<div class="stats"><div class="stat"><b>${fmt(its.length)}</b><span>personagens</span></div><div class="stat k"><b>${fmt(ka)}</b><span>${KA} kakera somados</span></div><div class="stat"><b>${fmt(new Set(its.map(i => i.s)).size)}</b><span>séries</span></div><div class="stat"><b>${fmt(comp)}</b><span>séries completas</span></div></div>` : '';
   const mine = mineIds(), wk = wishKeys(), op = { own, troca: c.troca, fix: L.fix };
   const vit = L.vit.map(id => byId.get(id)).filter(Boolean);
-  el.innerHTML = `<div class="pv ${cls}" style="${esc(st)}">
+  el.innerHTML = `<div class="pfv ${cls}" style="${esc(st)}">
     ${L.capa ? `<div class="pcap"><img alt="" src="${esc(NET.url(L.capa))}"></div>` : ''}
     <div class="fvhd"><button type="button" class="bk">‹ Amigos</button><h2>@${esc(c.nome)}</h2>${pr ? `<span class="ptw">Torre ${fmt(pr.tower)}${pr.active && pr.active.length ? ` · andares ${pr.active.join(', ')}` : ''}</span>${medals(pr.badges)}` : ''}${own ? '<button type="button" class="pri" id="pved">Editar perfil</button>' : ''}</div>
     ${L.bio ? `<p class="pbio">${esc(L.bio)}</p>` : ''}
