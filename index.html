@@ -423,7 +423,7 @@ a.card,a.tk{color:inherit;text-decoration:none}
       <label class="chk" style="cursor:pointer"><input type="file" id="up" accept=".json,application/json" multiple hidden><span class="pri" style="border:1px solid var(--line);border-radius:10px;padding:10px 16px;color:var(--ink);font-weight:600">Restaurar de um arquivo</span></label>
       <button class="dan" id="wipe">Apagar minha coleção</button>
     </div>
-    <p class="note" style="opacity:.55;font-size:12px;margin:2px 0 0" id="ver">Versão 14/12, 18h · <a href="#colecao" id="tutb" style="color:inherit">Como usar</a></p>
+    <p class="note" style="opacity:.55;font-size:12px;margin:2px 0 0" id="ver">Versão 14/12, 18h30 · <a href="#colecao" id="tutb" style="color:inherit">Como usar</a></p>
     <p class="note" id="bnote">O arquivo leva a coleção inteira, com as fotos.</p>
     <label class="mename">Seu nome no Discord <input id="mename" autocomplete="off" spellcheck="false"></label>
   </section>
@@ -905,6 +905,98 @@ const MOCR = (() => {
     return out.filter(c => c.t);
   }
 
+  // finds the digit glyphs left of the kakera emoji in a band of rows
+  function kakSeg(im, y0, y1, x0, x1, from){
+    from = from == null ? y0 : from;
+    const px = (x, y) => { const i = (y * im.width + x) * 4, d = im.data; return [d[i], d[i + 1], d[i + 2]]; };
+    const lum = p => 0.3 * p[0] + 0.59 * p[1] + 0.11 * p[2];
+    y0 = Math.max(0, Math.round(y0)); y1 = Math.min(im.height - 1, Math.round(y1)); x0 = Math.max(0, Math.round(x0)); x1 = Math.min(im.width - 1, Math.round(x1));
+    // background = median luminance of the band
+    const ls = []; for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x += 2) ls.push(lum(px(x, y)));
+    ls.sort((a, b) => a - b); const bg = ls[ls.length >> 1];
+    const on0 = (x, y) => { const p = px(x, y), mx = Math.max(...p), mn = Math.min(...p); return Math.abs(lum(p) - bg) > 45 || (mx - mn > 60 && mx > 100); };
+    // columns inked almost all the way down are borders, not text
+    const bar = new Set(); for (let x = x0; x <= x1; x++) { let n = 0; for (let y = y0; y <= y1; y++) if (on0(x, y)) n++; if (n > (y1 - y0 + 1) * 0.85) bar.add(x); }
+    const on = (x, y) => !bar.has(x) && on0(x, y);
+    // the first run of inked rows that starts at or after `from`
+    const rows = []; for (let y = y0; y <= y1; y++) { let n = 0; for (let x = x0; x <= x1; x++) if (on(x, y)) n++; rows.push(n); }
+    let a = -1, b = -1;
+    for (let i = 0; i < rows.length; i++) { if (!rows[i] || (i && rows[i - 1])) continue; if (y0 + i >= from) { a = i; break; } }
+    if (a < 0) return null;
+    b = a; while (b + 1 < rows.length && rows[b + 1] > 0) b++;
+    const ya = y0 + a, yb = y0 + b;
+    // columns -> clusters
+    const core = (x, y) => lum(px(x, y)) - bg > 90;
+    const cl = []; let cur = null;
+    for (let x = x0; x <= x1; x++) {
+      let t = -1, btm = -1, n = 0, sat = 0;
+      for (let y = ya; y <= yb; y++) if (on(x, y)) { if (t < 0) t = y; btm = y; n++; const p = px(x, y); if (Math.max(...p) - Math.min(...p) > 60 && lum(p) < 200) sat++; }
+      if (n) { if (!cur) { cur = { x0: x, x1: x, t, b: btm, n: 0, sat: 0 }; cl.push(cur); } cur.x1 = x; cur.t = Math.min(cur.t, t); cur.b = Math.max(cur.b, btm); cur.n += n; cur.sat += sat; }
+      else cur = null;
+    }
+    if (cl.length < 2) return null;
+    // split glued glyphs at columns with no bright core pixel
+    const sp = [];
+    for (const c of cl) {
+      let part = null;
+      for (let x = c.x0; x <= c.x1; x++) {
+        let k = 0; for (let y = c.t; y <= c.b; y++) if (core(x, y)) k++;
+        if (k) { if (!part) { part = { ...c, x0: x, x1: x, n: 0, sat: 0, src: c }; sp.push(part); } part.x1 = x; }
+        else part = null;
+      }
+      if (!sp.length || sp[sp.length - 1].src !== c) sp.push({ ...c, src: c });
+    }
+    // the emoji: first cluster clearly taller than the median glyph
+    const hs = cl.map(c => c.b - c.t + 1).sort((p, q) => p - q), mh = hs[(hs.length - 1) >> 1];
+    const ei0 = cl.findIndex((c, i) => i > 0 && c.b - c.t + 1 > mh * 1.35);
+    if (ei0 < 1) return null;
+    const emoji = cl[ei0], gl = sp.filter(p => p.src !== emoji && p.x1 < emoji.x0).map(p => { let t = 1e9, b = -1; for (let x = p.x0; x <= p.x1; x++) for (let y = p.src.t; y <= p.src.b; y++) if (core(x, y)) { t = Math.min(t, y); b = Math.max(b, y); } return { x0: p.x0, x1: p.x1, t, b }; });
+    // drop stray marks far left of the number
+    while (gl.length > 1 && gl[1].x0 - gl[0].x1 > mh) gl.shift();
+    const H = Math.max(...gl.map(c => c.b - c.t + 1));
+    const digits = gl.filter(c => c.b - c.t + 1 > H * 0.5);
+    return { ya, yb, emoji, glyphs: gl, digits, H, bg };
+  }
+
+  // reads the kakera number glyph by glyph, stopping right before the emoji
+  async function kakRead(im, enc, y0, y1, x0, x1, from){
+    const r = kakSeg(im, y0, y1, x0, x1, from); if (!r || !r.digits.length) return null;
+    const ns = r.digits.map(g => Math.max(1, Math.round((g.x1 - g.x0 + 1) / (0.68 * r.H)))), N = ns.reduce((a, b) => a + b, 0);
+    if (N > 9) return null;
+    const pm = api.GetPageSegMode(), pos = Array.from({ length: N }, () => new Map()), add = (i, c, w) => pos[i].set(c, (pos[i].get(c) || 0) + w);
+    const crop = async (X0, X1, th, inv, psm) => {
+      const Y0 = r.ya - 1, Y1 = r.yb + 2, sc = th / (Y1 - Y0), off = Math.round(r.H * 0.5 * sc), CW = Math.round((X1 - X0) * sc), CH = Math.round((Y1 - Y0) * sc), PW = CW + 2 * off, PH = CH + 2 * off;
+      const o = new Uint8ClampedArray(PW * PH * 4).fill(255);
+      for (let y = 0; y < CH; y++) for (let x = 0; x < CW; x++) {
+        const fx = X0 + x / sc, fy = Y0 + y / sc, ix = Math.max(0, Math.min(im.width - 2, Math.floor(fx))), iy = Math.max(0, Math.min(im.height - 2, Math.floor(fy))), ax = fx - ix, ay = fy - iy;
+        let l = 0; for (const [dx, dy, wt] of [[0, 0, (1 - ax) * (1 - ay)], [1, 0, ax * (1 - ay)], [0, 1, (1 - ax) * ay], [1, 1, ax * ay]]) { const k = ((iy + dy) * im.width + ix + dx) * 4, d = im.data; l += wt * (0.3 * d[k] + 0.59 * d[k + 1] + 0.11 * d[k + 2]); }
+        const dark = r.bg < 128, v = inv === 1 ? (dark ? 255 - l : l) : (Math.abs(l - r.bg) > 60 ? 0 : 255), k = ((y + off) * PW + x + off) * 4; o[k] = o[k + 1] = o[k + 2] = v;
+      }
+      api.SetPageSegMode(psm);
+      const L = ocr(await enc({ width: PW, height: PH, data: o }), 1);
+      return L.map(l => l.text).join('').replace(/\D/g, '');
+    };
+    try {
+      api.SetVariable('tessedit_char_whitelist', '0123456789');
+      let at = 0;
+      for (const [gi, g] of r.digits.entries()) {
+        const n = ns[gi], lo = gi ? r.digits[gi - 1].x1 + 1 : g.x0 - 2, hi = gi < r.digits.length - 1 ? r.digits[gi + 1].x0 - 1 : Math.min(g.x1 + 2, r.emoji.x0 - 1);
+        for (const th of [24, 32, 44, 60]) for (const inv of [1, 2]) for (const psm of n === 1 ? [mod.PSM_SINGLE_CHAR, mod.PSM_SINGLE_WORD] : [mod.PSM_SINGLE_WORD, mod.PSM_SINGLE_LINE]) {
+          const t = await crop(lo, hi + 1, th, inv, psm);
+          if (t.length === n) for (let j = 0; j < n; j++) add(at + j, t[j], 2);
+        }
+        at += n;
+      }
+      const lo = r.digits[0].x0 - 2, hi = Math.min(r.digits[r.digits.length - 1].x1 + 2, r.emoji.x0 - 1);
+      for (const th of [24, 34, 48]) for (const inv of [1, 2]) {
+        const t = await crop(lo, hi + 1, th, inv, mod.PSM_SINGLE_LINE);
+        if (t && t.length <= N) for (let j = 0; j < t.length; j++) add(N - t.length + j, t[j], t.length === N ? 2 : 1);
+      }
+    } catch (e) { return null; } finally { try { api.SetVariable('tessedit_char_whitelist', ''); } catch (e) {} api.SetPageSegMode(pm); }
+    if (typeof window === "object" && window.__KDBG) window.__KDBG.push({ args: [im.width, im.height, y0, y1, x0, x1], seg: r.digits.map(g => [g.x0, g.x1]), ya: r.ya, yb: r.yb, bg: r.bg, pos: pos.map(m => [...m]) });
+    if (pos.some(m => !m.size)) return null;
+    return parseInt(pos.map(m => [...m].sort((a, b) => b[1] - a[1])[0][0]).join(''), 10);
+  }
   // ---- OCR ----
   function ocr(png, sc){
     mod.FS.writeFile('/input', png);
@@ -972,8 +1064,8 @@ const MOCR = (() => {
       const ws = [...top[1].words];
       while (ws.length > 1) {
         const last = ws[ws.length - 1], c = colorAt(im, last);
-        if (c.pk > 0.08) { r.gender = 'F'; ws.pop(); continue; }
-        if (c.bl > 0.08) { r.gender = 'M'; ws.pop(); continue; }
+        if (last.t.length <= 2 && c.pk > 0.08) { r.gender = 'F'; ws.pop(); continue; }
+        if (last.t.length <= 2 && c.bl > 0.08) { r.gender = 'M'; ws.pop(); continue; }
         if (SER_RX.test(last.t)) { r.gender = { '♀': 'F', '♂': 'M', '⚧': 'N' }[last.t.match(SER_RX)[1]]; ws.pop(); continue; }
         if (junkTail(last.t) && !/[!?]$/.test(last.t)) { ws.pop(); continue; }
         break;
@@ -1173,7 +1265,14 @@ const MOCR = (() => {
     if (kind === 'discord' && !box) { box2 = cardBox(im, L); if (box2) { const B = box2; L = L.filter(l => { const cy = (l.y + l.y1) / 2, cx = (l.x + l.x1) / 2; return !(cy > B.y0 && cy < B.y1 && cx > B.x0 && cx < B.x1); }); T = L.map(l => l.text).join('\n'); } }
     const bx = box2 ? [box2.x0 / im.width, box2.y0 / im.height, box2.x1 / im.width, box2.y1 / im.height] : [0, 0, 1, 1];
     let r;
-    if (kind === 'discord') r = discord(L, im, ctx);
+    if (kind === 'discord') {
+      r = discord(L, im, ctx);
+      const lk = L.filter(l => /^\s*(likes?|claims?)\s*:?\s*#/i.test(l.text)).pop();
+      if (lk && !r.pool) {
+        const y1 = box2 ? box2.y0 - 1 : lk.y1 + lk.h * 3, k = await kakRead(im, encode, Math.max(0, lk.y - 2), y1, Math.max(0, lk.x - 4), Math.min(im.width - 1, lk.x + im.width * 0.6), (lk.y + lk.y1) / 2);
+        if (k != null) r.kakera = k;
+      }
+    }
     else if (kind === 'site') r = site(L, im, ctx, box);
     else if (kind === 'list') r = { kind: 'list', ...listFrom(linesToRows(L, im), ctx), kind2: 'list' };
     else if (kind === 'tower') r = tower(L, im);
@@ -1204,7 +1303,7 @@ const MOCR = (() => {
     r.text = T;
     return r;
   }
-  return { init, read, listText, listFrom, linesToRows, fix, sim, nrm };
+  return { init, read, listText, listFrom, linesToRows, fix, sim, nrm, _kak: kakRead };
 })();
 if (typeof module === 'object' && module.exports) module.exports = MOCR;
 /* MOCR_END */
@@ -1542,7 +1641,7 @@ const NET = (() => {
     duplas: () => rest('GET', 'duplas?select=id,a,b,por,em&order=em.desc'),
     duplaAdd: l => rest('POST', 'duplas', { a: l[0], b: l.slice(1), por: me.id }, 'return=representation').then(r => r && r[0]),
     duplaDel: id => rest('DELETE', `duplas?id=eq.${enc(id)}`),
-    props: () => rest('GET', 'propostas?select=id,de,para,alvo,tipo,kakera,oferta,status,visto,em,resp&order=em.desc&limit=300')
+    props: () => rest('GET', 'propostas?select=id,de,para,alvo,tipo,kakera,oferta,ofertas,status,visto,em,resp&order=em.desc&limit=300')
   };
 
   /* ---------- prévia ---------- */
@@ -1566,7 +1665,7 @@ const NET = (() => {
       if (n === 'propor') {
         if (a.p_para === me.id) throw new Error(pt('nao pode'));
         if (P.some(x => x.de === me.id && x.alvo === a.p_alvo && x.status === 'aberta')) throw new Error(pt('ja tem proposta'));
-        const x = { id: Date.now() + P.length, de: me.id, para: a.p_para, alvo: a.p_alvo, tipo: a.p_tipo, kakera: a.p_kakera ?? null, oferta: a.p_oferta ?? null, status: 'aberta', visto: false, em: new Date().toISOString(), resp: null };
+        const x = { id: Date.now() + P.length, de: me.id, para: a.p_para, alvo: a.p_alvo, tipo: a.p_tipo, kakera: a.p_kakera ?? null, oferta: a.p_ofertas ? a.p_ofertas[0] : null, ofertas: a.p_ofertas || null, status: 'aberta', visto: false, em: new Date().toISOString(), resp: null };
         P.unshift(x); return x.id;
       }
       if (n === 'responder') { const x = one(a.p_id); if (!x || x.para !== me.id || x.status !== 'aberta') throw new Error(pt('nao pode')); x.status = a.p_aceita ? 'aceita' : 'recusada'; x.resp = new Date().toISOString(); return null; }
@@ -3633,10 +3732,12 @@ const prAns = () => (PROPS || []).filter(x => x.de === ME.id && (x.status === 'a
 const prCount = () => prIn().length + prAns().length;
 const nomeDe = id => id === ME.id ? 'você' : '@' + ((FR.get(id) || PERFIS.find(p => p.id === id) || {}).nome || '?');
 const itemOf = (uid, cid) => (uid === ME.id ? A.items : ((FR.get(uid) || {}).items || [])).find(i => i.id === cid) || null;
+const offs = x => (Array.isArray(x.ofertas) && x.ofertas.length ? x.ofertas : x.oferta ? [x.oferta] : []);
 const nmOf = (i, cid) => i ? i.n : String(cid || '').split('|')[0].replace(/\b\w/g, m => m.toUpperCase());
 function prThumb(i, cid){ const u = i && picOfItem(i); return `<span class="prt">${u ? `<img alt="" loading="lazy" src="${esc(u)}">` : `<span class="ini">${esc(nmOf(i, cid).trim().slice(0, 1).toUpperCase())}</span>`}</span>`; }
 function prText(x){
-  const a = itemOf(x.para, x.alvo), o = x.oferta ? itemOf(x.de, x.oferta) : null, an = `<b>${esc(nmOf(a, x.alvo))}</b>`, on = `<b>${esc(nmOf(o, x.oferta))}</b>`;
+  const a = itemOf(x.para, x.alvo), an = `<b>${esc(nmOf(a, x.alvo))}</b>`, ol = offs(x).map(c => `<b>${esc(nmOf(itemOf(x.de, c), c))}</b>`);
+  const on = ol.length > 3 ? `${ol.slice(0, 3).join(', ')} e mais ${ol.length - 3}` : ol.length > 1 ? `${ol.slice(0, -1).join(', ')} e ${ol[ol.length - 1]}` : ol[0] || '';
   if (x.para === ME.id) {
     if (x.status !== 'aberta' && x.status !== 'cancelada') return `Você ${x.status === 'aceita' ? 'aceitou' : 'recusou'}: ${esc(nomeDe(x.de))} ${x.tipo === 'compra' ? `por ${an}, ${KA}${fmt(x.kakera)}` : `trocar ${on} por ${an}`}`;
     return `<b>${esc(nomeDe(x.de))}</b> quer ${x.tipo === 'compra' ? `comprar ${an} por ${KA}${fmt(x.kakera)}` : `${an} e oferece ${on}`}`;
@@ -3645,11 +3746,11 @@ function prText(x){
   return `Você ofereceu ${x.tipo === 'compra' ? `${KA}${fmt(x.kakera)}` : on} por ${an} de <b>${esc(nomeDe(x.para))}</b>`;
 }
 function prRow(x){
-  const a = itemOf(x.para, x.alvo), o = x.oferta ? itemOf(x.de, x.oferta) : null, rec = x.para === ME.id;
+  const a = itemOf(x.para, x.alvo), os = offs(x), rec = x.para === ME.id;
   const st = x.status === 'aberta' ? (rec ? `<button type="button" class="pri" data-pra="sim" data-id="${x.id}">Aceitar</button><button type="button" data-pra="nao" data-id="${x.id}">Recusar</button>` : `<em class="prs">Esperando</em><button type="button" class="lnk" data-pra="cancela" data-id="${x.id}">Cancelar</button>`)
     : x.status === 'aceita' ? '<em class="prs ok">Aceita. Combinem no Discord.</em>' : `<em class="prs">${x.status === 'recusada' ? 'Recusada' : 'Cancelada'}</em>`;
   const d = new Date(x.resp || x.em);
-  return `<div class="prr${x.status === 'aberta' ? ' op' : ''}"><div class="prp">${prThumb(a, x.alvo)}${x.tipo === 'troca' ? `<span class="prx2">⇄</span>${prThumb(o, x.oferta)}` : ''}</div><div class="prb"><span>${prText(x)}</span><small>${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}</small><div class="pra">${st}</div></div></div>`;
+  return `<div class="prr${x.status === 'aberta' ? ' op' : ''}"><div class="prp">${prThumb(a, x.alvo)}${x.tipo === 'troca' ? `<span class="prx2">⇄</span>${os.slice(0, 3).map(c => prThumb(itemOf(x.de, c), c)).join('')}${os.length > 3 ? `<span class="prx2">+${os.length - 3}</span>` : ''}` : ''}</div><div class="prb"><span>${prText(x)}</span><small>${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}</small><div class="pra">${st}</div></div></div>`;
 }
 function propsHTML(){
   if (PROPS === null) return '<p class="note">Carregando…</p>';
@@ -3690,29 +3791,30 @@ function propor(uid, cid){
   const c = FR.get(uid), i = c && c.items.find(x => x.id === cid); if (!i) return;
   const old = $('prm'); if (old) old.remove();
   const w = document.createElement('div'); w.className = 'ol'; w.id = 'prm';
-  let tipo = 'compra', sel = '', q = '';
+  let tipo = 'compra', q = ''; const sel = new Set();
   w.innerHTML = `<div class="olc prm"><div class="prh">${prThumb(i, cid)}<div><b>${esc(i.n)}</b><span>${esc(i.s || '')}</span><span>de @${esc(c.nome)}${i.k != null ? ` · ${KA}${fmt(i.k)}` : ''}</span></div></div>
     <div class="amt" role="tablist"><button type="button" role="tab" data-pt="compra" aria-selected="true">Comprar</button><button type="button" role="tab" data-pt="troca" aria-selected="false">Trocar</button></div>
     <div id="prc"></div><p class="olm" role="alert"></p>
     <div class="wzb"><button type="button" class="pri" id="prok">Enviar</button><button type="button" id="prno">Cancelar</button></div></div>`;
   document.body.appendChild(w);
   const msg = t => { w.querySelector('.olm').textContent = t; };
-  const list = () => { const qt = toks(q); return A.items.filter(x => fz(qt, x.n + ' ' + (x.s || ''))).sort((a, b) => (b.k || 0) - (a.k || 0)).slice(0, 80).map(x => `<button type="button" class="pro${x.id === sel ? ' on' : ''}" data-id="${esc(x.id)}">${prThumb(x, x.id)}<b>${esc(x.n)}</b><span>${esc(x.s || '')}</span>${x.k != null ? `<small>${KA}${fmt(x.k)}</small>` : ''}</button>`).join('') || '<p class="note">Nenhum.</p>'; };
+  const sum = () => { const l = A.items.filter(x => sel.has(x.id)); return l.length ? `${l.length} ${l.length > 1 ? 'escolhidos' : 'escolhido'} · ${KA}${fmt(l.reduce((t, x) => t + (x.k || 0), 0))}` : 'Pode escolher mais de um'; };
+  const list = () => { const qt = toks(q); return [...A.items.filter(x => sel.has(x.id)), ...A.items.filter(x => !sel.has(x.id) && fz(qt, x.n + ' ' + (x.s || ''))).sort((a, b) => (b.k || 0) - (a.k || 0)).slice(0, 80)].map(x => `<button type="button" class="pro${sel.has(x.id) ? ' on' : ''}" aria-pressed="${sel.has(x.id)}" data-id="${esc(x.id)}">${prThumb(x, x.id)}<b>${esc(x.n)}</b><span>${esc(x.s || '')}</span>${x.k != null ? `<small>${KA}${fmt(x.k)}</small>` : ''}</button>`).join('') || '<p class="note">Nenhum.</p>'; };
   const draw = () => {
     w.querySelectorAll('[data-pt]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.pt === tipo)));
     $('prc').innerHTML = tipo === 'compra' ? `<label>Quantos kakera?<input id="prk" type="number" min="1" step="1" inputmode="numeric" value="${i.k || ''}"></label>`
-      : `<input id="prq" type="search" placeholder="Buscar seu personagem" value="${esc(q)}" autocomplete="off"><div class="prl" id="prl">${list()}</div>`;
+      : `<input id="prq" type="search" placeholder="Buscar seu personagem" value="${esc(q)}" autocomplete="off"><p class="tsl" id="prsum">${sum()}</p><div class="prl" id="prl">${list()}</div>`;
     if (tipo === 'troca') $('prq').oninput = e => { q = e.target.value; $('prl').innerHTML = list(); };
     msg('');
   };
   w.addEventListener('click', async e => {
     const t = e.target.closest('[data-pt]'); if (t) { tipo = t.dataset.pt; draw(); return; }
-    const o = e.target.closest('.pro'); if (o) { sel = o.dataset.id; w.querySelectorAll('.pro').forEach(b => b.classList.toggle('on', b.dataset.id === sel)); msg(''); return; }
+    const o = e.target.closest('.pro'); if (o) { const id = o.dataset.id; if (sel.has(id)) sel.delete(id); else if (sel.size >= 10) { msg('No máximo 10.'); return; } else sel.add(id); o.classList.toggle('on', sel.has(id)); o.setAttribute('aria-pressed', String(sel.has(id))); $('prsum').innerHTML = sum(); msg(''); return; }
     if (e.target.closest('#prno') || e.target === w) { w.remove(); return; }
     if (e.target.closest('#prok')) {
       const a = { p_para: uid, p_alvo: cid, p_tipo: tipo };
       if (tipo === 'compra') { const k = Math.round(+$('prk').value); if (!(k >= 1)) { msg('Diga quantos kakera.'); return; } a.p_kakera = k; }
-      else { if (!sel) { msg('Escolha um personagem seu.'); return; } a.p_oferta = sel; }
+      else { if (!sel.size) { msg('Escolha um personagem seu.'); return; } a.p_ofertas = [...sel]; }
       const b = $('prok'); b.disabled = true; msg('Enviando…');
       try { await NET.rpc('propor', a); msg('Enviada.'); await loadProps(); setTimeout(() => w.remove(), 900); }
       catch (err) { b.disabled = false; msg(err.message || 'Não deu certo.'); }
