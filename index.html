@@ -1347,7 +1347,34 @@ document.addEventListener('click', e => { const a = e.target.closest && e.target
 .novp h3{margin:0 0 6px;font-size:15px}.nvi{font-size:14px;padding:6px 0;border-top:1px solid var(--line)}.nvi:first-of-type{border-top:0}.nvi small{display:block;color:var(--mute);font-size:12px}
 .amgb[hidden],.nov[hidden]{display:none!important}.amgb{position:fixed;left:18px;bottom:18px;z-index:40;min-height:52px;padding:0 18px 0 14px;border-radius:999px;display:flex;align-items:center;gap:8px;background:var(--panel);border:1px solid var(--line);color:var(--ink);font-weight:700;box-shadow:0 8px 24px rgb(0 0 0 / .3)}.amgb svg{width:24px;height:24px}.amgb[aria-pressed=true]{background:var(--rose);border-color:var(--rose);color:#fff}
 @media(max-width:899px){.amgb{bottom:76px;left:12px;min-height:46px}.nov{bottom:76px}}
+@media(max-width:600px){
+.pvedw{left:8px;right:8px;top:auto;bottom:8px;width:auto;max-height:86vh;border-radius:18px 18px 12px 12px}
+.pvedw .erow{flex-wrap:wrap}
+.pcap{height:110px;border-radius:14px}
+.fvhd{gap:8px;padding:0 6px!important}
+.fvhd h2{font-size:19px}
+.pav{width:50px;height:50px}.pav0{font-size:22px}
+.fvhd #pved{margin-left:auto}
+.ptw{font-size:12px}.pmd img{width:20px;height:20px}
+.pbio{font-size:14px}
+.ffv .card{flex:0 0 116px}
+.phero{padding:12px}
+input,select,textarea{font-size:16px}
+.tabs button{padding-left:10px;padding-right:10px}
+.band{padding-left:12px;padding-right:12px}
+.olc{padding:18px}
+}
 .phq{display:block;margin-top:6px;font-style:italic;color:var(--mute);font-size:15px;max-width:52ch}.phq::before{content:"C"}.phq::after{content:"D"}
+.amt{display:flex;gap:6px;margin:8px 0 4px;flex-wrap:wrap}.amt button{border-radius:999px;min-height:38px;padding:0 16px}.amt button[aria-selected=true]{background:var(--rose);border-color:var(--rose);color:#fff}
+.ftg.dn{background:var(--chip);color:var(--ink)}
+.tsr{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.tsr span{display:inline-flex;gap:6px;align-items:baseline;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:4px 12px;font-size:13px;color:var(--mute)}.tsr b{color:var(--ink)}.tsr i,.crl i{font-style:normal;color:#f0c040}.tsr .cw,.crl .cw{border-color:#f0c040}
+.cqs{display:flex;flex-wrap:wrap;gap:6px}.cq{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:6px 12px;font-size:13px;font-weight:600}.cq.gd{border-color:#f0c040;color:#f0c040}
+.tln{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px 12px}.tln svg{width:100%;height:90px;display:block}.tln polyline{fill:none;stroke-width:2.5;vector-effect:non-scaling-stroke}polyline.tn{stroke:var(--rose)}polyline.tk{stroke:#b06cff}.tll{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--mute);margin-top:4px;flex-wrap:wrap}.tll i{display:inline-block;width:10px;height:3px;margin:0 4px 2px 8px;vertical-align:middle}i.tn{background:var(--rose)}i.tk{background:#b06cff}
+.cmp table,.rkt{width:100%;border-collapse:collapse;font-size:14px}.cmp td,.cmp th,.rkt td,.rkt th{padding:5px 8px;border-bottom:1px solid var(--line);text-align:right}.cmp td:first-child,.cmp th:first-child,.rkt td:nth-child(2){text-align:left}.cmp td.w{color:var(--rose);font-weight:700}.rkt tr.me{color:var(--rose);font-weight:700}.cmp{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:8px 12px;margin-top:10px}
+.srv{display:grid;gap:14px;margin-top:12px}.sbx{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:12px 16px;overflow-x:auto}.sbx h3{margin:0 0 8px;font-size:16px}.sbx input{width:100%;max-width:420px}
+.whl{display:grid;gap:4px;margin-top:8px}.whr{display:flex;gap:10px;align-items:baseline;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:6px 2px;min-height:0;flex-wrap:wrap}.whr span{color:var(--mute);font-size:13px}.whr em{font-style:normal;color:var(--rose);font-weight:700;margin-left:auto}.whr small{color:var(--mute)}
+.mrl{display:flex;gap:8px;align-items:baseline;padding:5px 0;border-bottom:1px solid var(--line);font-size:14px;flex-wrap:wrap}.mrl span{color:var(--mute)}.mrd{font-size:12px;min-width:38px}
+.crl{display:flex;flex-wrap:wrap;gap:6px}.crl span{display:inline-flex;gap:6px;align-items:baseline;border:1px solid var(--line);border-radius:999px;padding:4px 12px;font-size:13px;color:var(--mute)}.crl b{color:var(--ink)}
 </style>
 <script>window.MUDAE_CFG = {"url": "https://hwohvryfmlkhcpnnwknk.supabase.co", "key": "sb_publishable_1LMjjUftKhBP8xtlBx1r6A_XLButHD7"};</script>
 <script>
@@ -1436,6 +1463,7 @@ const NET = (() => {
     async doc(uid, id){ const r = await rest('GET', `docs?select=dados&dono=eq.${enc(uid)}&id=eq.${enc(id)}`); return r && r[0] ? r[0].dados : null; },
     docSet: (id, dados) => rest('POST', 'docs?on_conflict=dono,id', { dono: me.id, id, dados }, 'resolution=merge-duplicates,return=minimal'),
     docDel: id => rest('DELETE', `docs?dono=eq.${enc(me.id)}&id=eq.${enc(id)}`),
+    docSetMany: l => rest('POST', 'docs?on_conflict=dono,id', l.map(x => ({ dono: me.id, id: x.id, dados: x.dados })), 'resolution=merge-duplicates,return=minimal'),
     rpc: (n, a) => rest('POST', 'rpc/' + n, a || {}),
     resumo: r => rest('PATCH', `perfis?id=eq.${enc(me.id)}`, { resumo: r, atualizado: new Date().toISOString() }, 'return=minimal'),
     async fotos(){ const m = new Map(); for (const r of await all('fotos?select=cid,path&order=cid')) { m.set(r.cid, r.path); known.add(r.path); } return m; },
@@ -1477,6 +1505,7 @@ const NET = (() => {
     docs: async uid => Object.entries(DEMO.docs[uid] || {}).map(([id, dados]) => ({ id, dados: JSON.parse(JSON.stringify(dados)) })),
     docSet: async (id, dados) => { (DEMO.docs[me.id] = DEMO.docs[me.id] || {})[id] = JSON.parse(JSON.stringify(dados)); },
     docDel: async id => { delete (DEMO.docs[me.id] || {})[id]; },
+    docSetMany: async l => { for (const x of l) (DEMO.docs[me.id] = DEMO.docs[me.id] || {})[x.id] = JSON.parse(JSON.stringify(x.dados)); },
     async rpc(n, a){
       const adm = me && me.nome === 'lotteatt';
       if (n === 'sou_admin') return adm;
@@ -1524,7 +1553,8 @@ const NET = (() => {
     collection(){
       return {
         async get(){ const ds = await B.docs(me.id); return { metadata: { fromCache: false }, docs: ds.map(d => ({ id: d.id, data: () => d.dados })) }; },
-        doc: id => ({ set: dados => B.docSet(id, dados), delete: () => B.docDel(id) })
+        doc: id => ({ set: dados => B.docSet(id, dados), delete: () => B.docDel(id) }),
+        setMany: l => B.docSetMany(l)
       };
     }
   };
@@ -1667,7 +1697,8 @@ const qDot = i => i.q ? `<span class="qd" tabindex="0" role="button" aria-label=
 const KA = '<svg class="kai" aria-hidden="true"><use href="#ka"/></svg>';
 const picUrl = p => !p ? '' : p.startsWith('a:') ? NET.url(p.slice(2)) : p.startsWith('d:') ? p.slice(2) : '';
 const status = t => { $('status').textContent = t; };
-function reindex(){ byId = new Map(); const out = []; for (const i of items) { const o = byId.get(i.id); if (o) { for (const [k, v] of Object.entries(i)) if (o[k] == null || o[k] === '') o[k] = v; continue; } byId.set(i.id, i); out.push(i); } if (out.length < items.length) items.splice(0, items.length, ...out); }
+function dedupe(l){ const m = new Map(), o = []; for (const i of l) { if (!i || !i.id) continue; const a = m.get(i.id); if (!a) { m.set(i.id, i); o.push(i); continue; } for (const k of Object.keys(i)) if (a[k] == null || a[k] === '') a[k] = i[k]; } return o; }
+function reindex(){ if (new Set(items.map(i => i && i.id)).size !== items.length) items = dedupe(items); byId = new Map(items.map(i => [i.id, i])); }
 
 /* busca tolerante e franquias */
 let allSeries = [], fsv = '', spOpen = new Set(), spAct = -1, openG = new Set();
@@ -2172,11 +2203,11 @@ function save(){
 }
 async function flush(){
   const cs = chunks().map(c => JSON.stringify(c)), n = Math.max(cs.length, lastSaved.length);
-  for (let i = 0; i < n; i++) {
-    const id = 'chunk-' + String(i).padStart(3, '0');
-    if (i >= cs.length) { await col.doc(id).delete(); continue; }
-    if (cs[i] !== lastSaved[i]) await col.doc(id).set({ v: 1, i, items: JSON.parse(cs[i]) });
-  }
+  const cid = i => 'chunk-' + String(i).padStart(3, '0'), put = [];
+  for (let i = 0; i < cs.length; i++) if (cs[i] !== lastSaved[i]) put.push({ id: cid(i), dados: { v: 1, i, items: JSON.parse(cs[i]) }, n: cs[i].length });
+  if (col.setMany) { for (let a = 0; a < put.length;) { let b = a, sz = 0; while (b < put.length && (b === a || sz + put[b].n < 2e6)) sz += put[b++].n; await col.setMany(put.slice(a, b)); a = b; } }
+  else for (const x of put) await col.doc(x.id).set(x.dados);
+  for (let i = cs.length; i < n; i++) await col.doc(cid(i)).delete();
   lastSaved = cs;
   const ms = { 'x-series': JSON.stringify({ series }), 'x-wish': JSON.stringify({ wish }), 'x-prof': JSON.stringify({ prof }) };
   for (const [id, j] of Object.entries(ms)) if (lastMeta[id] !== j) { await col.doc(id).set(JSON.parse(j)); lastMeta[id] = j; }
@@ -2205,15 +2236,13 @@ async function boot(){
     const docs = snap.docs.filter(x => x.id.startsWith('chunk-')).sort((a, b) => a.id.localeCompare(b.id));
     lastSaved = docs.map(x => JSON.stringify(x.data().items || []));
     const remote = docs.flatMap(x => x.data().items || []).map(i => ({ ...i }));
-    const rawN = remote.length; { const seen = new Map(); for (const i of remote) { const o = seen.get(i.id); if (!o) { seen.set(i.id, i); continue; } for (const [k, v] of Object.entries(i)) if (o[k] == null || o[k] === '') o[k] = v; } remote.length = 0; remote.push(...seen.values()); }
-    const dupFix = remote.length < rawN;
     const xs = snap.docs.find(x => x.id === 'x-series'), xw = snap.docs.find(x => x.id === 'x-wish');
     if (xs) { series = JSON.parse(JSON.stringify(xs.data().series || {})); lastMeta['x-series'] = JSON.stringify({ series }); }
     if (xw) { wish = JSON.parse(JSON.stringify(xw.data().wish || [])); lastMeta['x-wish'] = JSON.stringify({ wish }); }
     const xp = snap.docs.find(x => x.id === 'x-prof');
     if (xp) { prof = cleanProf(xp.data().prof); lastMeta['x-prof'] = JSON.stringify({ prof }); renderTower(); renderTop(); }
     loaded = !snap.metadata.fromCache;
-    if (remote.length || xs || xw) { items = remote; reindex(); cacheLocal(); render(); $('imp').open = !items.length; status('Tudo salvo'); if (dupFix && loaded) { lastSaved = lastSaved.map(() => ''); save(); } }
+    if (remote.length || xs || xw) { items = remote; reindex(); if (items.length !== remote.length) setTimeout(save, 0); cacheLocal(); render(); $('imp').open = !items.length; status('Tudo salvo'); }
     else if ((items.length || wish.length) && loaded) save();
     else status(loaded ? 'Pronto pra importar' : 'Mostrando a cópia deste navegador');
   } catch (e) { clearTimeout(timer); status('Não consegui abrir o salvamento online. O que você fizer fica neste navegador.'); col = null; }
@@ -3356,7 +3385,7 @@ function lkOf(){
   if (L.capa) o.cp = L.capa;
   if (L.av) o.av = L.av;
   if (L.ac) o.ac = L.ac;
-  o.h = hashStr(JSON.stringify(L) + '|' + [...TROCA].sort().join(','));
+  o.h = hashStr(JSON.stringify(L) + '|' + [...TROCA].sort().join(',') + '|' + [...VENDA].sort().join(','));
   return o;
 }
 function hashStr(s){ let h = 0; for (let q = 0; q < s.length; q++) h = (h * 31 + s.charCodeAt(q)) | 0; return (h >>> 0).toString(36);
@@ -3366,8 +3395,9 @@ function hashStr(s){ let h = 0; for (let q = 0; q < s.length; q++) h = (h * 31 +
 function colOf(docs){
   const ch = docs.filter(d => d.id.startsWith('chunk-')).sort((a, b) => a.id.localeCompare(b.id));
   const g = id => (docs.find(d => d.id === id) || {}).dados || {};
-  const tr = g('x-troca').ids;
-  return { items: [...new Map(ch.flatMap(d => d.dados.items || []).map(i => [i.id, i])).values()], series: g('x-series').series || {}, wish: g('x-wish').wish || [], prof: g('x-prof').prof || null, look: cleanLook(g('x-look').look), troca: new Set(Array.isArray(tr) ? tr.filter(x => typeof x === 'string') : []) };
+  const tr = g('x-troca').ids, vd = g('x-troca').venda;
+  const seen = new Set();
+  return { items: ch.flatMap(d => d.dados.items || []).filter(i => i && i.id && !seen.has(i.id) && seen.add(i.id)), series: g('x-series').series || {}, wish: g('x-wish').wish || [], prof: g('x-prof').prof || null, look: cleanLook(g('x-look').look), troca: new Set(Array.isArray(tr) ? tr.filter(x => typeof x === 'string') : []), venda: new Set(Array.isArray(vd) ? vd.filter(x => typeof x === 'string') : []) };
 }
 async function loadFriends(force){
   if (frLoading && !force) return frLoading;
@@ -3415,8 +3445,8 @@ function trocasHTML(){
   const wk = wishKeys(), rows = [];
   for (const c of FR.values()) {
     const fw = keysOf(c.wish);
-    const deles = c.items.filter(i => c.troca.has(i.id) && inWish(i, wk));
-    const meus = A.items.filter(i => TROCA.has(i.id) && inWish(i, fw));
+    const deles = c.items.filter(i => offer(c, i.id) && inWish(i, wk));
+    const meus = A.items.filter(i => (TROCA.has(i.id) || VENDA.has(i.id)) && inWish(i, fw));
     if (!deles.length && !meus.length) continue;
     const nm = l => l.slice(0, 8).map(i => `<b>${esc(i.n)}</b>`).join(', ') + (l.length > 8 ? ` e mais ${l.length - 8}` : '');
     rows.push(`<div class="trr"><span class="trn">@${esc(c.nome)}</span>${deles.length ? `<span>tem pra troca o que você quer: ${nm(deles)}</span>` : ''}${meus.length ? `<span>quer o que você tem pra troca: ${nm(meus)}</span>` : ''}</div>`);
@@ -3424,17 +3454,120 @@ function trocasHTML(){
   if (!rows.length) return '';
   return `<div class="trc"><h3>Trocas</h3>${rows.join('')}</div>`;
 }
+/* ---------- servidor: trocas, ranking, coroas, mural, busca ---------- */
+let AMTAB = 'perfis', CMP = false;
+const SQ = { q: '', t: '' };
+function people(){ return [{ id: ME.id, nome: ME.nome, items: A.items, series: A.series, wish: A.wish, troca: TROCA, venda: VENDA, me: true }, ...[...FR].map(([id, c]) => ({ id, ...c }))]; }
+const toks = s => MP.norm(s || '').split(' ').filter(Boolean);
+function lev(a, b, max){
+  if (Math.abs(a.length - b.length) > max) return max + 1;
+  let p = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) { const c = [i]; let mn = i; for (let j = 1; j <= b.length; j++) { c[j] = Math.min(p[j] + 1, c[j - 1] + 1, p[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); if (c[j] < mn) mn = c[j]; } if (mn > max) return max + 1; p = c; }
+  return p[b.length];
+}
+function fzs(qt, txt){
+  if (!qt.length) return 0;
+  const ws = toks(txt), j = qt.join('');
+  if (qt.every(t => ws.some(w => w.startsWith(t)))) return 0;
+  if (j.length >= 5 && ws.join('').includes(j)) return 1;
+  return qt.every(t => ws.some(w => { if (w.startsWith(t)) return true; if (t.length < 4) return false; const m = t.length >= 7 ? 2 : 1; return lev(t, w, m) <= m || lev(t, w.slice(0, t.length), m) <= m; })) ? 2 : -1;
+}
+const fz = (qt, txt) => fzs(qt, txt) >= 0;
+const offer = (c, id) => (c.troca && c.troca.has(id)) || (c.venda && c.venda.has(id));
+const serCount = its => { const m = new Map(); for (const i of its) if (i.s) { const k = MP.norm(i.s), e = m.get(k) || m.set(k, { s: i.s, n: 0 }).get(k); e.n++; } return m; };
+let CRC = null, CRK = '';
+function crowns(){
+  const ps = people(), key = ps.map(p => p.id + ':' + p.items.length).join(',') + '|' + FR.size;
+  if (CRC && CRK === key) return CRC;
+  const by = new Map();
+  for (const p of ps) for (const [k, e] of serCount(p.items)) (by.get(k) || by.set(k, { s: e.s, l: [] }).get(k)).l.push({ p, n: e.n });
+  const out = new Map();
+  for (const [k, b] of by) { b.l.sort((x, y) => y.n - x.n); const t = b.l[0]; if (t.n >= 3 && (!b.l[1] || b.l[1].n < t.n)) out.set(k, { s: b.s, id: t.p.id, nome: t.p.nome, n: t.n, vs: b.l[1] ? b.l[1].n : 0 }); }
+  CRC = out; CRK = key; return out;
+}
+const compOf = c => { const ids = new Set(c.items.map(i => i.id)); return Object.entries(c.series || {}).filter(([sk, m]) => m && (m.roster || []).length && m.roster.every(n => ids.has(MP.key(n, sk)))).map(([sk]) => sk); };
+function topSer(c, id){
+  const cr = crowns(), l = [...serCount(c.items)].sort((a, b) => b[1].n - a[1].n).slice(0, 5);
+  if (!l.length) return '';
+  return `<div class="tsr">${l.map(([k, e]) => { const w = cr.get(k), mine = w && w.id === id; return `<span${mine ? ' class="cw"' : ''}>${mine ? '<i>♛</i>' : ''}<b>${esc(e.s)}</b>${fmt(e.n)}</span>`; }).join('')}</div>`;
+}
+function conq(c, id){
+  const its = c.items, ka = its.reduce((s, i) => s + (i.k || 0), 0), pics = its.filter(i => i.pic || POOL.has(i.id)).length;
+  const crn = [...crowns().values()].filter(x => x.id === id).length, out = [];
+  const step = (v, l, lab) => { const t = l.filter(x => v >= x).pop(); if (t) out.push(lab(t)); };
+  step(its.length, [100, 500, 1000, 2000, 3000, 5000], t => `${fmt(t)} personagens`);
+  step(ka, [10000, 50000, 100000, 250000, 500000, 1000000], t => `${fmt(t)} de kakera`);
+  step(pics, [50, 250, 1000, 2000, 3000], t => `${fmt(t)} com foto`);
+  step(crn, [1, 10, 50, 100], t => `${fmt(t)} ${t > 1 ? 'coroas' : 'coroa'}`);
+  const comp = compOf(c);
+  if (!out.length && !comp.length) return '';
+  return `<h3 class="pvh">Conquistas</h3><div class="cqs">${comp.map(s => `<span class="cq gd">★ ${esc(s)}</span>`).join('')}${out.map(t => `<span class="cq">${t}</span>`).join('')}</div>`;
+}
+function tline(its){
+  const pts = new Map();
+  for (const i of its) if (i.at) { const k = new Date(i.at).toISOString().slice(0, 10), e = pts.get(k) || pts.set(k, { n: 0, k: 0 }).get(k); e.n++; e.k += i.k || 0; }
+  const days = [...pts.keys()].sort(); if (days.length < 2) return '';
+  let n = 0, k = 0; const d = days.map(x => { n += pts.get(x).n; k += pts.get(x).k; return { x, n, k }; });
+  const t0 = Date.parse(d[0].x), t1 = Date.parse(d[d.length - 1].x) || t0 + 1, W = 600, H = 90;
+  const line = f => { const mx = Math.max(...d.map(f)) || 1; return d.map(p => `${((Date.parse(p.x) - t0) / (t1 - t0 || 1) * W).toFixed(1)},${(H - f(p) / mx * (H - 6) - 3).toFixed(1)}`).join(' '); };
+  const br = x => x.slice(8, 10) + '/' + x.slice(5, 7) + '/' + x.slice(2, 4);
+  return `<h3 class="pvh">Linha do tempo</h3><div class="tln"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><polyline class="tn" points="${line(p => p.n)}"/><polyline class="tk" points="${line(p => p.k)}"/></svg><div class="tll"><span>${br(d[0].x)}</span><span><i class="tn"></i>${fmt(n)} personagens <i class="tk"></i>${fmt(k)} kakera</span><span>${br(d[d.length - 1].x)}</span></div></div>`;
+}
+function cmpHTML(c, nome){
+  const a = serCount(A.items), b = serCount(c.items), com = [];
+  for (const [k, e] of a) if (b.has(k)) com.push([e.s, e.n, b.get(k).n]);
+  com.sort((x, y) => (y[1] + y[2]) - (x[1] + x[2]));
+  const sa = [...a.keys()].filter(k => !b.has(k)).length, sb = [...b.keys()].filter(k => !a.has(k)).length;
+  return `<div class="cmp"><p class="note">${fmt(com.length)} séries em comum · ${fmt(sa)} só suas · ${fmt(sb)} só de @${esc(nome)}</p>${com.length ? `<table><thead><tr><th>Série</th><th>Você</th><th>@${esc(nome)}</th></tr></thead><tbody>${com.slice(0, 30).map(([s, x, y]) => `<tr><td>${esc(s)}</td><td${x > y ? ' class="w"' : ''}>${fmt(x)}</td><td${y > x ? ' class="w"' : ''}>${fmt(y)}</td></tr>`).join('')}</tbody></table>` : ''}</div>`;
+}
+function amtBar(){ return `<div class="amt" role="tablist">${[['perfis', 'Perfis'], ['trocas', 'Trocas'], ['servidor', 'Servidor']].map(([k, l]) => `<button type="button" role="tab" data-amt="${k}" aria-selected="${AMTAB === k}">${l}</button>`).join('')}</div>`; }
+function trocaGrid(){
+  const qt = toks(SQ.t), mine = mineIds(), wk = wishKeys(), out = [];
+  for (const p of people()) for (const i of p.items) if (offer(p, i.id) && fz(qt, i.n + ' ' + (i.s || ''))) out.push([p, i]);
+  out.sort((x, y) => (y[1].k || 0) - (x[1].k || 0));
+  return out.length ? out.slice(0, 240).map(([p, i]) => fcard(i, p.me ? null : mine, p.me ? null : wk, { troca: p.troca, venda: p.venda, dono: p.me ? 'você' : '@' + p.nome })).join('') : '<div class="empty">Ninguém marcou nada ainda.</div>';
+}
+function whoRes(){
+  const qt = toks(SQ.q); if (!qt.length) return '';
+  const out = [];
+  for (const p of people()) for (const i of p.items) { const sc = fzs(qt, i.n); if (sc >= 0) out.push([p, i, sc]); }
+  if (!out.length) return '<p class="note">Ninguém tem.</p>';
+  out.sort((x, y) => x[2] - y[2] || (y[1].k || 0) - (x[1].k || 0));
+  return out.slice(0, 40).map(([p, i]) => `<button type="button" class="whr" data-open="${esc(p.id)}"><b>${esc(i.n)}</b><span>${esc(i.s || '')}</span><em>${p.me ? 'você' : '@' + esc(p.nome)}</em>${i.k != null ? `<small>${KA}${fmt(i.k)}</small>` : ''}</button>`).join('');
+}
+function mural(){
+  const lim = Date.now() - 7 * 864e5, ev = [];
+  for (const p of people()) { const g = new Map(); for (const i of p.items) if (i.at > lim) { const k = new Date(i.at).toISOString().slice(0, 10); (g.get(k) || g.set(k, []).get(k)).push(i); } for (const [d, l] of g) ev.push({ p, d, l, t: Math.max(...l.map(i => i.at)) }); }
+  ev.sort((a, b) => b.t - a.t);
+  if (!ev.length) return '<p class="note">Nada nos últimos 7 dias.</p>';
+  return ev.slice(0, 30).map(({ p, d, l }) => { l.sort((a, b) => (b.k || 0) - (a.k || 0)); return `<div class="mrl"><span class="mrd">${d.slice(8, 10)}/${d.slice(5, 7)}</span><b>${p.me ? 'Você' : '@' + esc(p.nome)}</b><span>${l.length > 25 ? `importou ${fmt(l.length)} personagens` : `pegou ${l.slice(0, 6).map(i => esc(i.n)).join(', ')}${l.length > 6 ? ` e mais ${l.length - 6}` : ''}`}</span></div>`; }).join('');
+}
+function srvHTML(){
+  const ps = people(), cr = crowns(), ncr = id => [...cr.values()].filter(x => x.id === id).length;
+  const rk = ps.map(p => ({ p, k: p.items.reduce((s, i) => s + (i.k || 0), 0), n: p.items.length, c: compOf(p).length, w: ncr(p.id) })).sort((a, b) => b.k - a.k);
+  const wish = (A.wish || []).map(w => [w, (w.s ? OWN.get(MP.key(w.n, w.s)) : OWNN.get(MP.norm(w.n))) || []]).filter(x => x[1].length);
+  const coroas = [...cr.values()].sort((a, b) => b.n - a.n);
+  return `<div class="srv">
+  <div class="sbx"><h3>Quem tem quem</h3><input id="sq" type="search" placeholder="Nome do personagem" value="${esc(SQ.q)}"><div id="sqr" class="whl">${whoRes()}</div></div>
+  ${wish.length ? `<div class="sbx"><h3>Da sua wishlist</h3>${wish.map(([w, l]) => `<div class="mrl"><b>${esc(w.n)}</b><span>com @${l.map(esc).join(', @')}</span></div>`).join('')}</div>` : ''}
+  <div class="sbx"><h3>Ranking</h3><table class="rkt"><thead><tr><th></th><th></th><th>Kakera</th><th>Personagens</th><th>Completas</th><th>♛</th></tr></thead><tbody>${rk.map((r, n) => `<tr${r.p.me ? ' class="me"' : ''}><td>${n + 1}</td><td>${r.p.me ? 'Você' : '@' + esc(r.p.nome)}</td><td>${fmt(r.k)}</td><td>${fmt(r.n)}</td><td>${fmt(r.c)}</td><td>${fmt(r.w)}</td></tr>`).join('')}</tbody></table></div>
+  <div class="sbx"><h3>Mural</h3>${mural()}</div>
+  ${coroas.length ? `<div class="sbx"><h3>Coroas</h3><div class="crl">${coroas.slice(0, 60).map(x => `<span${x.id === ME.id ? ' class="cw"' : ''}><i>♛</i><b>${esc(x.s)}</b>${x.id === ME.id ? 'você' : '@' + esc(x.nome)} ${fmt(x.n)}${x.vs ? ` × ${fmt(x.vs)}` : ''}</span>`).join('')}</div></div>` : ''}
+  </div>`;
+}
 function renderAmigos(){
   const el = $('amg');
   if (!VIEW) {
     const list = PERFIS.length ? PERFIS : [{ id: ME.id, nome: ME.nome, resumo: resumo() }];
     const mine = list.find(p => p.id === ME.id) || { id: ME.id, nome: ME.nome };
     mine.resumo = resumo();
-    el.innerHTML = `${ADM ? '<div class="row"><button type="button" id="admb">Painel do dono</button></div>' : ''}<div class="pfs">${[mine, ...list.filter(p => p.id !== ME.id)].map(p => pfCard(p, p.id === ME.id)).join('')}</div>${list.length < 2 ? '<p class="note">Quando os amigos criarem perfil, eles aparecem aqui.</p>' : ''}${trocasHTML()}`;
+    if (AMTAB === 'trocas') { el.innerHTML = `${amtBar()}${trocasHTML()}<div class="ftb"><input id="tq" type="search" placeholder="Buscar" value="${esc(SQ.t)}"></div><div class="grid" id="tgrid">${trocaGrid()}</div>`; $('tq').oninput = e => { SQ.t = e.target.value; $('tgrid').innerHTML = trocaGrid(); }; return; }
+    if (AMTAB === 'servidor') { el.innerHTML = amtBar() + srvHTML(); $('sq').oninput = e => { SQ.q = e.target.value; $('sqr').innerHTML = whoRes(); }; return; }
+    el.innerHTML = `${amtBar()}${ADM ? '<div class="row"><button type="button" id="admb">Painel do dono</button></div>' : ''}<div class="pfs">${[mine, ...list.filter(p => p.id !== ME.id)].map(p => pfCard(p, p.id === ME.id)).join('')}</div>${list.length < 2 ? '<p class="note">Quando os amigos criarem perfil, eles aparecem aqui.</p>' : ''}`;
     return;
   }
   const own = VIEW === ME.id;
-  const c = own ? { items: A.items, series: A.series, prof: MYPROF, nome: ME.nome, look: DRAFT || LOOK, troca: TROCA } : FR.get(VIEW);
+  const c = own ? { items: A.items, series: A.series, prof: MYPROF, nome: ME.nome, look: DRAFT || LOOK, troca: TROCA, venda: VENDA } : FR.get(VIEW);
   if (!c) { el.innerHTML = `<button type="button" class="bk">‹ Amigos</button><p class="note">Carregando…</p>`; return; }
   const L = c.look || cleanLook(), its = c.items, byId = new Map(its.map(i => [i.id, i])), ids = new Set(byId.keys());
   const ka = its.reduce((s, i) => s + (i.k || 0), 0), pr = c.prof, fo = new Map((L.fo || []).map((id, n) => [id, n]));
@@ -3450,13 +3583,13 @@ function renderAmigos(){
   }
   const comp = Object.entries(c.series || {}).filter(([sk, m]) => m && (m.roster || []).length && m.roster.every(n => ids.has(MP.key(n, sk)))).length;
   const nums = L.num ? `<div class="stats"><div class="stat"><b>${fmt(its.length)}</b><span>personagens</span></div><div class="stat k"><b>${fmt(ka)}</b><span>${KA} kakera somados</span></div><div class="stat"><b>${fmt(new Set(its.map(i => i.s)).size)}</b><span>séries</span></div><div class="stat"><b>${fmt(comp)}</b><span>séries completas</span></div></div>` : '';
-  const mine = mineIds(), wk = wishKeys(), op = { own, troca: c.troca, fix: L.fix };
+  const mine = mineIds(), wk = wishKeys(), op = { own, troca: c.troca, venda: c.venda, fix: L.fix };
   const vit = L.vit.map(id => byId.get(id)).filter(Boolean);
   el.innerHTML = `<div class="pfv ${cls}" style="${esc(st)}">
     ${L.capa ? `<div class="pcap"><img alt="" src="${esc(NET.url(L.capa))}" style="object-position:${L.cx}% ${L.cy}%${L.cz > 100 ? `;transform:scale(${L.cz / 100});transform-origin:${L.cx}% ${L.cy}%` : ''}"></div>` : ''}
     <div class="fvhd"><button type="button" class="bk">‹ Amigos</button>${L.av ? `<img class="pav" alt="" src="${esc(NET.url(L.av))}">` : `<span class="pav pav0" aria-hidden="true">${esc((c.nome || '?').slice(0, 1).toUpperCase())}</span>`}<h2>@${esc(c.nome)}</h2>${pr ? `<span class="ptw">Torre ${fmt(pr.tower)}${pr.active && pr.active.length ? ` · andares ${pr.active.join(', ')}` : ''}</span>${medals(pr.badges)}` : ''}${own ? '<button type="button" class="pri" id="pved">Editar perfil</button>' : ''}</div>
     ${L.bio ? `<p class="pbio">${esc(L.bio)}</p>` : ''}
-    ${hero}${ser}${nums}
+    ${hero}${ser}${topSer(c, VIEW)}${nums}${!own ? `<div class="row"><button type="button" id="cmpb" aria-pressed="${CMP}">Comparar comigo</button></div>${CMP ? cmpHTML(c, c.nome) : ''}` : ''}${conq(c, VIEW)}${tline(its)}
     ${vit.length ? `<h3 class="pvh">Vitrine</h3><div class="ffv pvit">${vit.map(i => fcard(i, mine, wk, op)).join('')}</div>` : ''}
     ${fav.length ? `<h3 class="pvh">Favoritos</h3><div class="ffv" id="pvfav">${fav.map(i => fcard(i, mine, wk, { ...op, mv: own })).join('')}</div>` : ''}
     <div class="ftb"><input id="fq" type="search" placeholder="Buscar nome ou série" value="${esc(fstate.q)}"><select id="fs"><option value="kd">Mais kakera</option><option value="r">Mais recentes</option><option value="n">Nome</option><option value="s">Série</option></select><select id="ff">${own ? '<option value="">Todos</option><option value="t">Pra troca</option>' : '<option value="">Todos</option><option value="t">Pra troca</option><option value="no">Que eu não tenho</option><option value="w">Da minha wishlist</option><option value="eu">Que eu também tenho</option>'}</select></div>
@@ -3475,19 +3608,19 @@ const inWish = (i, wk) => wk.has(i.id) || wk.has('n:' + MP.norm(i.n));
 const picOfItem = i => url(i.pic) || (POOL.has(i.id) ? NET.url(POOL.get(i.id)) : '');
 function fcard(i, mine, wk, op){
   op = op || {};
-  const u = picOfItem(i), tr = op.troca && op.troca.has(i.id);
-  const tags = [!op.own && mine && mine.has(i.id) ? '<em class="ftg eu">você tem</em>' : '', !op.own && wk && inWish(i, wk) ? '<em class="ftg ws">wishlist</em>' : '', tr ? '<em class="ftg tr">pra troca</em>' : ''].join('');
-  const act = op.own ? `<span class="fact">${op.mv ? `<button type="button" class="mvb" data-id="${esc(i.id)}" data-d="-1" aria-label="Mover pra trás">‹</button><button type="button" class="mvb" data-id="${esc(i.id)}" data-d="1" aria-label="Mover pra frente">›</button>` : ''}<button type="button" class="fxb${op.fix === i.id ? ' on' : ''}" data-id="${esc(i.id)}">${op.fix === i.id ? 'Fixado' : 'Fixar'}</button><button type="button" class="tcb${tr ? ' on' : ''}" data-id="${esc(i.id)}">Troca</button></span>` : '';
+  const u = picOfItem(i), tr = op.troca && op.troca.has(i.id), vd = !tr && op.venda && op.venda.has(i.id);
+  const tags = [!op.own && mine && mine.has(i.id) ? '<em class="ftg eu">você tem</em>' : '', !op.own && wk && inWish(i, wk) ? '<em class="ftg ws">wishlist</em>' : '', tr ? '<em class="ftg tr">pra troca</em>' : '', vd ? '<em class="ftg tr">à venda</em>' : '', op.dono ? `<em class="ftg dn">${esc(op.dono)}</em>` : ''].join('');
+  const act = op.own ? `<span class="fact">${op.mv ? `<button type="button" class="mvb" data-id="${esc(i.id)}" data-d="-1" aria-label="Mover pra trás">‹</button><button type="button" class="mvb" data-id="${esc(i.id)}" data-d="1" aria-label="Mover pra frente">›</button>` : ''}<button type="button" class="fxb${op.fix === i.id ? ' on' : ''}" data-id="${esc(i.id)}">${op.fix === i.id ? 'Fixado' : 'Fixar'}</button><button type="button" class="tcb${tr || vd ? ' on' : ''}" data-id="${esc(i.id)}">${vd ? 'Vende' : 'Troca'}</button></span>` : '';
   return `<div class="card${i.fav ? ' fav' : ''}"><div class="ph">${u ? `<img loading="lazy" alt="" draggable="false" src="${esc(u)}">` : `<span class="ini">${esc(i.n.trim().slice(0, 1).toUpperCase())}</span>`}${i.q ? `<span class="qd" tabindex="0" role="button" aria-label="Frase de ${esc(i.n)}"><span class="qb">“${esc(i.q)}”</span></span>` : ''}${i.k != null ? `<span class="kb"><svg><use href="#ka"/></svg>${fmt(i.k)}</span>` : ''}${act}</div><div class="meta"><b>${esc(i.n)}</b><span>${esc(i.s || '')}</span>${tags ? `<div class="mx">${tags}</div>` : ''}</div></div>`;
 }
 function fgrid(){
-  const own = VIEW === ME.id, c = own ? { items: A.items, troca: TROCA } : FR.get(VIEW); if (!c) return;
-  const q = MP.norm(fstate.q), mine = mineIds(), wk = wishKeys(), L = own ? (DRAFT || LOOK) : (c.look || cleanLook());
+  const own = VIEW === ME.id, c = own ? { items: A.items, troca: TROCA, venda: VENDA } : FR.get(VIEW); if (!c) return;
+  const qt = toks(fstate.q), mine = mineIds(), wk = wishKeys(), L = own ? (DRAFT || LOOK) : (c.look || cleanLook());
   const f = fstate.f;
-  let v = c.items.filter(i => (!q || MP.norm(i.n + ' ' + i.s).includes(q)) && (!f || (f === 't' ? c.troca.has(i.id) : f === 'no' ? !mine.has(i.id) : f === 'eu' ? mine.has(i.id) : inWish(i, wk))));
+  let v = c.items.filter(i => fz(qt, i.n + ' ' + (i.s || '')) && (!f || (f === 't' ? offer(c, i.id) : f === 'no' ? !mine.has(i.id) : f === 'eu' ? mine.has(i.id) : inWish(i, wk))));
   const by = { kd: (a, b) => (b.k ?? -1) - (a.k ?? -1), n: (a, b) => a.n.localeCompare(b.n), s: (a, b) => (a.s || '~').localeCompare(b.s || '~') || a.n.localeCompare(b.n), r: (a, b) => (b.at || 0) - (a.at || 0) }[fstate.s];
   v.sort(by);
-  const op = { own, troca: c.troca, fix: L.fix };
+  const op = { own, troca: c.troca, venda: c.venda, fix: L.fix };
   $('fgrid').innerHTML = v.length ? v.slice(0, fShown).map(i => fcard(i, mine, wk, op)).join('') : '<div class="empty">Nenhum assim.</div>';
   $('fmore').hidden = v.length <= fShown;
 }
@@ -3499,7 +3632,10 @@ $('amg').addEventListener('click', async e => {
   if (e.target.closest('#pvunfix')) { await setLook({ ...LOOK, fix: '' }); return; }
   const fx = e.target.closest('.fxb'); if (fx) { e.stopPropagation(); await setLook({ ...LOOK, fix: LOOK.fix === fx.dataset.id ? '' : fx.dataset.id }); return; }
   const mv = e.target.closest('.mvb'); if (mv) { e.stopPropagation(); const ids = [...document.querySelectorAll('#pvfav .fxb')].map(x => x.dataset.id), n = ids.indexOf(mv.dataset.id), m = n + +mv.dataset.d; if (n < 0 || m < 0 || m >= ids.length) return; [ids[n], ids[m]] = [ids[m], ids[n]]; await setLook({ ...LOOK, fo: ids }); return; }
-  const tc = e.target.closest('.tcb'); if (tc) { e.stopPropagation(); const id = tc.dataset.id; TROCA.has(id) ? TROCA.delete(id) : TROCA.add(id); renderKeep(); try { await NET.docSet('x-troca', { ids: [...TROCA] }); } catch (err) {} return; }
+  const tc = e.target.closest('.tcb'); if (tc) { e.stopPropagation(); const id = tc.dataset.id; if (TROCA.has(id)) { TROCA.delete(id); VENDA.add(id); } else if (VENDA.has(id)) VENDA.delete(id); else TROCA.add(id); renderKeep(); try { await NET.docSet('x-troca', { ids: [...TROCA], venda: [...VENDA] }); } catch (err) {} return; }
+  const at = e.target.closest('[data-amt]'); if (at) { AMTAB = at.dataset.amt; renderAmigos(); return; }
+  if (e.target.closest('#cmpb')) { CMP = !CMP; renderKeep(); return; }
+  const op = e.target.closest('[data-open]'); if (op) { VIEW = op.dataset.open; fShown = 120; fstate.q = ''; fstate.f = ''; renderAmigos(); window.scrollTo({ top: $('pane-amigos').offsetTop - 20 }); return; }
   const b = e.target.closest('.pf[data-u]'); if (!b) return;
   VIEW = b.dataset.u; fShown = 120; fstate.q = ''; fstate.f = ''; renderAmigos(); window.scrollTo({ top: $('pane-amigos').offsetTop - 20 });
 });
@@ -3512,7 +3648,7 @@ async function setLook(l){
 
 /* ---------- personalizar o perfil ---------- */
 const HEX = /^#[0-9a-f]{6}$/i, MOLD = ['', 'ouro', 'prata', 'neon', 'arco', 'rosa'];
-let LOOK = null, DRAFT = null, TROCA = new Set(), ADM = false, MYPROF = null;
+let LOOK = null, DRAFT = null, TROCA = new Set(), VENDA = new Set(), ADM = false, MYPROF = null;
 function cleanLook(l){
   l = l && typeof l === 'object' ? l : {};
   const s = (v, n) => typeof v === 'string' ? v.slice(0, n) : '';
@@ -3611,7 +3747,7 @@ function openEditor(){
 }
 async function loadMine(){
   try { const l = await NET.doc(ME.id, 'x-look'); if (l) LOOK = cleanLook(l.look); } catch (e) {}
-  try { const t = await NET.doc(ME.id, 'x-troca'); if (t && Array.isArray(t.ids)) TROCA = new Set(t.ids.filter(x => typeof x === 'string')); } catch (e) {}
+  try { const t = await NET.doc(ME.id, 'x-troca'); if (t && Array.isArray(t.ids)) TROCA = new Set(t.ids.filter(x => typeof x === 'string')); if (t && Array.isArray(t.venda)) VENDA = new Set(t.venda.filter(x => typeof x === 'string' && !TROCA.has(x))); } catch (e) {}
   try { ADM = !!(await NET.rpc('sou_admin')); } catch (e) { ADM = false; }
   try { const p = await NET.doc(ME.id, 'x-prof'); MYPROF = p && p.prof || null; } catch (e) {}
 }
