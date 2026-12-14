@@ -423,7 +423,7 @@ a.card,a.tk{color:inherit;text-decoration:none}
       <label class="chk" style="cursor:pointer"><input type="file" id="up" accept=".json,application/json" multiple hidden><span class="pri" style="border:1px solid var(--line);border-radius:10px;padding:10px 16px;color:var(--ink);font-weight:600">Restaurar de um arquivo</span></label>
       <button class="dan" id="wipe">Apagar minha coleção</button>
     </div>
-    <p class="note" style="opacity:.55;font-size:12px;margin:2px 0 0" id="ver">Versão 12/12, 22h50 · <a href="#colecao" id="tutb" style="color:inherit">Como usar</a></p>
+    <p class="note" style="opacity:.55;font-size:12px;margin:2px 0 0" id="ver">Versão 14/12, 18h · <a href="#colecao" id="tutb" style="color:inherit">Como usar</a></p>
     <p class="note" id="bnote">O arquivo leva a coleção inteira, com as fotos.</p>
     <label class="mename">Seu nome no Discord <input id="mename" autocomplete="off" spellcheck="false"></label>
   </section>
@@ -840,6 +840,30 @@ const MOCR = (() => {
     while (Y1 < h && rowD(Y1, X0, X1) > 0.5) Y1++; while (Y1 > Y0 + 10 && rowD(Y1 - 1, X0, X1) < 0.35) Y1--;
     return { x0: X0, y0: Y0, x1: X1, y1: Y1, bg, score: best.sc };
   }
+  // card whose portrait has big dark parts (findBox misses it): the portrait sits between the top text and "Pertence a", inside a thin frame
+  function cardBox(im, L){
+    const ow = L.find(l => /pertence|belongs/i.test(l.text));
+    const tx = L.filter(l => letters(l.text) >= 2 && (!ow || l.y1 <= ow.y));
+    if (!tx.length) return null;
+    let ya = tx[0].y1;
+    const h0 = tx[0].h;
+    for (let i = 1; i < tx.length; i++) { if (tx[i].y - ya > Math.max(12, h0 * 1.5) || tx[i].y1 - tx[i].y > h0 * 2.2) break; ya = tx[i].y1; }
+    // numbers-only lines (kakera) right under the text block
+    for (const l of L) if (l.y >= ya - 2 && l.y - ya < h0 * 1.5 && l.y1 - l.y < h0 * 2.2 && /^\s*\d[\d.,]*\s*\S{0,3}\s*$/.test(l.text)) ya = Math.max(ya, l.y1);
+    const yb = ow ? ow.y - 2 : im.height - 1; ya = Math.ceil(ya + 2);
+    if (yb - ya < 60) return null;
+    const bg = rowBg(im, 'R'), w = im.width, left = Math.max(0, Math.floor(Math.min(...tx.map(l => l.x))) - 8);
+    const df = (x, y) => { const p = px(im, x, y), q = bg[y]; return Math.max(Math.abs(p[0] - q[0]), Math.abs(p[1] - q[1]), Math.abs(p[2] - q[2])) > 12; };
+    const cols = []; for (let x = left; x < w; x++) { let c = 0, t = 0; for (let y = ya; y < yb; y += 2) { t++; if (df(x, y)) c++; } if (c / t > 0.85) cols.push(x); }
+    if (cols.length < 2) return null;
+    const X0 = cols[0], X1 = cols[cols.length - 1] + 1;
+    if (X1 - X0 < 40) return null;
+    const rows = []; for (let y = ya; y < yb; y++) { let c = 0, t = 0; for (let x = X0; x < X1; x += 2) { t++; if (df(x, y)) c++; } if (c / t > 0.85) rows.push(y); }
+    if (rows.length < 2) return null;
+    const Y0 = rows[0], Y1 = rows[rows.length - 1] + 1;
+    if (Y1 - Y0 < 60) return null;
+    return { x0: X0, y0: Y0, x1: X1, y1: Y1, bg };
+  }
   // image for the OCR: portrait painted over with background, scaled up when small
   function prep(im, box, sc){
     const W = im.width * sc, H = im.height * sc, out = new Uint8ClampedArray(W * H * 4), d = im.data;
@@ -938,8 +962,10 @@ const MOCR = (() => {
     if (r.owner && ctx.me && r.owner.toLowerCase().replace(/[^a-z0-9._]/g, '').includes(ctx.me.toLowerCase())) r.owner = ctx.me;
     const rc = full.match(/(?:rank\s*de\s*claim|claim\s*rank)\s*:?\s*#?\s*([\d.,\s]{1,12})/i); if (rc) r.claimRank = num(rc[1].replace(/\s/g, ''));
     const rl = full.match(/(?:rank\s*de\s*like|like\s*rank)\s*:?\s*#?\s*([\d.,\s]{1,12})/i); if (rl) r.likeRank = num(rl[1].replace(/\s/g, ''));
+    if (r.claimRank == null) { const m = full.match(/\bclaims?\s*:?\s*#\s*([\d.,][\d., ]{0,11})/i); if (m) r.claimRank = num(m[1].replace(/\s/g, '')); }
+    if (r.likeRank == null) { const m = full.match(/\blikes?\s*:?\s*#\s*([\d.,][\d., ]{0,11})/i); if (m) r.likeRank = num(m[1].replace(/\s/g, '')); }
     // name, series, pool lines are the first ones
-    const top = L.filter(l => !/rank|pertence|belongs/i.test(l.text));
+    const top = L.filter(l => !/rank|pertence|belongs|^\s*(claims?|likes?)\s*:?\s*#/i.test(l.text));
     if (top[0]) { const l = top[0]; r.name = l.text.replace(/[|_]+$/, '').trim(); r._nl = { x0: l.x, y0: l.y, x1: l.x1, y1: l.y1, h: l.h, cf: l.words.reduce((a, w) => a + w.cf, 0) / l.words.length }; }
     const pi = top.findIndex((l, i) => i > 0 && /[·•\-]\s*\d[\d.,]*/.test(l.text) && /[A-Za-z]/.test(l.text));
     if (top[1] && pi !== 1) {
@@ -958,6 +984,16 @@ const MOCR = (() => {
     if (pi > 0) {
       const m = top[pi].text.match(/^(.*?)\s*[·•\-]\s*(\d[\d.,]*)/);
       if (m) { r.pool = m[1].trim() || null; r.kakera = num(m[2]); }
+    }
+    if (r.kakera == null) { const k = top.slice(2, 6).find(l => /^\s*\d[\d.,]*\s*\S{0,3}\s*$/.test(l.text)); if (k) r.kakera = num(k.text); }
+    // anchor: the number right before the coloured kakera emoji
+    if (r.kakera == null && im) {
+      const sat = w => { let s = 0, t = 0; for (let y = Math.max(0, Math.floor(w.y)); y < w.y + w.h && y < im.height; y++) for (let x = Math.max(0, Math.floor(w.x)); x < w.x + w.w && x < im.width; x++) { const [a, b, c] = px(im, x, y), mx = Math.max(a, b, c); t++; if (mx > 110 && mx - Math.min(a, b, c) > 60) s++; } return t ? s / t : 0; };
+      for (const l of top.slice(2, 8)) {
+        if (/pertence|belongs/i.test(l.text)) break;
+        const w = l.words.find(w => /^\d[\d.,]*$/.test(w.t) && sat({ x: w.x + w.w + 1, y: w.y - l.h * 0.3, w: l.h * 1.8, h: l.h * 1.6 }) > 0.12);
+        if (w) { r.kakera = num(w.t); break; }
+      }
     }
     return r;
   }
@@ -1131,8 +1167,11 @@ const MOCR = (() => {
       const ov = (a, b) => a.y < b.y1 && b.y < a.y1 && a.x < b.x1 && b.x < a.x1;
       L = [...L2, ...L.filter(a => !L2.some(b => ov(a, b)))].sort((a, b) => a.y - b.y || a.x - b.x);
     }
-    const T = L.map(l => l.text).join('\n'), kind = kindOf(T);
-    const bx = box ? [box.x0 / im.width, box.y0 / im.height, box.x1 / im.width, box.y1 / im.height] : [0, 0, 1, 1];
+    let T = L.map(l => l.text).join('\n');
+    const kind = kindOf(T);
+    let box2 = box;
+    if (kind === 'discord' && !box) { box2 = cardBox(im, L); if (box2) { const B = box2; L = L.filter(l => { const cy = (l.y + l.y1) / 2, cx = (l.x + l.x1) / 2; return !(cy > B.y0 && cy < B.y1 && cx > B.x0 && cx < B.x1); }); T = L.map(l => l.text).join('\n'); } }
+    const bx = box2 ? [box2.x0 / im.width, box2.y0 / im.height, box2.x1 / im.width, box2.y1 / im.height] : [0, 0, 1, 1];
     let r;
     if (kind === 'discord') r = discord(L, im, ctx);
     else if (kind === 'site') r = site(L, im, ctx, box);
@@ -1375,6 +1414,19 @@ input,select,textarea{font-size:16px}
 .whl{display:grid;gap:4px;margin-top:8px}.whr{display:flex;gap:10px;align-items:baseline;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:6px 2px;min-height:0;flex-wrap:wrap}.whr span{color:var(--mute);font-size:13px}.whr em{font-style:normal;color:var(--rose);font-weight:700;margin-left:auto}.whr small{color:var(--mute)}
 .mrl{display:flex;gap:8px;align-items:baseline;padding:5px 0;border-bottom:1px solid var(--line);font-size:14px;flex-wrap:wrap}.mrl span{color:var(--mute)}.mrd{font-size:12px;min-width:38px}
 .crl{display:flex;flex-wrap:wrap;gap:6px}.crl span{display:inline-flex;gap:6px;align-items:baseline;border:1px solid var(--line);border-radius:999px;padding:4px 12px;font-size:13px;color:var(--mute)}.crl b{color:var(--ink)}
+.tsl{margin:4px 0 0;font-size:12px;color:var(--mute)}
+.prn{font-style:normal;display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 6px;margin-left:6px;border-radius:999px;background:#e5484d;color:#fff;font-size:12px;font-weight:700}.prn[hidden]{display:none}.amgb .prn{position:absolute;top:-6px;right:-6px;margin:0}.amgb{position:fixed}
+.prpop{position:fixed;top:16px;left:50%;transform:translateX(-50%);z-index:60;width:min(420px,calc(100vw - 24px));background:var(--panel);border:1px solid var(--rose);border-radius:16px;padding:10px 12px;box-shadow:0 20px 50px rgb(0 0 0 / .4);display:grid;gap:6px}
+.prpop small{color:var(--mute);font-size:12px;padding-left:4px}.prz{position:absolute;top:4px;right:6px;min-height:0;padding:2px 8px;border:0;background:none;font-size:20px;color:var(--mute)}
+.prg{display:flex;gap:10px;align-items:center;text-align:left;background:none;border:0;padding:4px 28px 4px 2px;min-height:0;font-weight:400;font-size:14px;color:var(--ink)}
+.prt{flex:none;width:44px;height:58px;border-radius:8px;overflow:hidden;background:var(--line);display:grid;place-items:center}.prt img{width:100%;height:100%;object-fit:cover}.prt .ini{font-weight:700;color:var(--mute)}
+.prr{display:flex;gap:12px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}.prr:last-child{border-bottom:0}.prr:not(.op){opacity:.75}
+.prp{display:flex;align-items:center;gap:4px}.prx2{color:var(--mute);font-size:18px}.prb{display:grid;gap:4px;font-size:14px;flex:1;min-width:0}.prb small{color:var(--mute);font-size:12px}
+.pra{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.pra button{min-height:32px;padding:0 14px}.prs{font-style:normal;font-size:13px;color:var(--mute)}.prs.ok{color:#3dbb6b;font-weight:600}
+.prm{width:min(480px,100%);max-height:calc(100vh - 32px);overflow:auto}.prh{display:flex;gap:12px;align-items:center}.prh .prt{width:64px;height:84px}.prh div{display:grid;gap:2px}.prh span{color:var(--mute);font-size:13px}.prm .amt{margin:0}
+.prm label{display:grid;gap:6px}.prl{display:grid;gap:4px;max-height:46vh;overflow:auto;margin-top:8px}
+.pro{display:grid;grid-template-columns:44px 1fr auto;grid-template-rows:auto auto;column-gap:10px;align-items:center;text-align:left;background:none;border:1px solid transparent;border-radius:12px;padding:4px 8px;min-height:0;font-weight:400}
+.pro .prt{grid-row:1/3;width:36px;height:48px}.pro b{font-size:14px}.pro span{grid-column:2;font-size:12px;color:var(--mute)}.pro small{grid-row:1/3;grid-column:3;font-size:12px}.pro.on{border-color:var(--rose);background:color-mix(in srgb,var(--rose) 14%,transparent)}
 </style>
 <script>window.MUDAE_CFG = {"url": "https://hwohvryfmlkhcpnnwknk.supabase.co", "key": "sb_publishable_1LMjjUftKhBP8xtlBx1r6A_XLButHD7"};</script>
 <script>
@@ -1407,7 +1459,9 @@ const NET = (() => {
     if (/so o dono/i.test(m)) return 'Só o dono do site pode fazer isso.';
     if (/codigo curto/i.test(m)) return 'O código precisa de pelo menos 6 letras.';
     if (/nao apaga voce/i.test(m)) return 'Seu próprio perfil não dá pra apagar aqui.';
-    if (/could not find the function|PGRST202/i.test(m)) return 'Falta rodar o SQL novo no Supabase.';
+    if (/ja tem proposta/i.test(m)) return 'Você já mandou proposta por esse. Espere a resposta.';
+    if (/nao e dele|nao e seu|nao pode/i.test(m)) return 'Essa proposta não vale mais.';
+    if (/could not find the (function|table)|PGRST20[25]|propostas.*does not exist/i.test(m)) return 'Falta rodar o SQL novo no Supabase.';
     if (/duplicate|perfis_nome_key|unique/i.test(m)) return 'Esse nome já é de outra pessoa.';
     if (/not confirmed/i.test(m)) return 'Quem cuida do site precisa desligar "Confirm email" no Supabase.';
     if (/rate limit|too many/i.test(m)) return 'Muitas tentativas. Espere um pouco.';
@@ -1487,7 +1541,8 @@ const NET = (() => {
     url: p => base + '/storage/v1/object/public/fotos/' + p,
     duplas: () => rest('GET', 'duplas?select=id,a,b,por,em&order=em.desc'),
     duplaAdd: l => rest('POST', 'duplas', { a: l[0], b: l.slice(1), por: me.id }, 'return=representation').then(r => r && r[0]),
-    duplaDel: id => rest('DELETE', `duplas?id=eq.${enc(id)}`)
+    duplaDel: id => rest('DELETE', `duplas?id=eq.${enc(id)}`),
+    props: () => rest('GET', 'propostas?select=id,de,para,alvo,tipo,kakera,oferta,status,visto,em,resp&order=em.desc&limit=300')
   };
 
   /* ---------- prévia ---------- */
@@ -1507,6 +1562,16 @@ const NET = (() => {
     docDel: async id => { delete (DEMO.docs[me.id] || {})[id]; },
     docSetMany: async l => { for (const x of l) (DEMO.docs[me.id] = DEMO.docs[me.id] || {})[x.id] = JSON.parse(JSON.stringify(x.dados)); },
     async rpc(n, a){
+      const P = DEMO.props = DEMO.props || [], one = id => P.find(x => x.id === id);
+      if (n === 'propor') {
+        if (a.p_para === me.id) throw new Error(pt('nao pode'));
+        if (P.some(x => x.de === me.id && x.alvo === a.p_alvo && x.status === 'aberta')) throw new Error(pt('ja tem proposta'));
+        const x = { id: Date.now() + P.length, de: me.id, para: a.p_para, alvo: a.p_alvo, tipo: a.p_tipo, kakera: a.p_kakera ?? null, oferta: a.p_oferta ?? null, status: 'aberta', visto: false, em: new Date().toISOString(), resp: null };
+        P.unshift(x); return x.id;
+      }
+      if (n === 'responder') { const x = one(a.p_id); if (!x || x.para !== me.id || x.status !== 'aberta') throw new Error(pt('nao pode')); x.status = a.p_aceita ? 'aceita' : 'recusada'; x.resp = new Date().toISOString(); return null; }
+      if (n === 'cancelar') { const x = one(a.p_id); if (!x || x.de !== me.id || x.status !== 'aberta') throw new Error(pt('nao pode')); x.status = 'cancelada'; x.resp = new Date().toISOString(); return null; }
+      if (n === 'ja_vi') { for (const x of P) if (x.de === me.id && x.status !== 'aberta') x.visto = true; return null; }
       const adm = me && me.nome === 'lotteatt';
       if (n === 'sou_admin') return adm;
       if (!adm) throw new Error(pt('so o dono'));
@@ -1522,7 +1587,8 @@ const NET = (() => {
     url: p => DEMO.blobs[p] || '',
     duplas: async () => DEMO.duplas.slice(),
     duplaAdd: async l => { const d = { id: Date.now(), a: l[0], b: l.slice(1), por: me.id, em: new Date().toISOString() }; DEMO.duplas.unshift(d); return d; },
-    duplaDel: async id => { DEMO.duplas = DEMO.duplas.filter(d => d.id !== id); }
+    duplaDel: async id => { DEMO.duplas = DEMO.duplas.filter(d => d.id !== id); },
+    props: async () => (DEMO.props || []).filter(x => x.de === me.id || x.para === me.id).map(x => ({ ...x }))
   };
   const B = mode === 'sb' ? SB : mode === 'demo' ? DM : null;
 
@@ -1545,7 +1611,8 @@ const NET = (() => {
     perfis: () => B.perfis(), docs: uid => B.docs(uid), resumo: r => B.resumo(r),
     doc: (uid, id) => B.doc(uid, id), docSet: (id, d) => B.docSet(id, d), rpc: (n, a) => B.rpc(n, a),
     fotos: () => B.fotos(), fotoSet: (l, e) => B.fotoSet(l, e),
-    duplas: () => B.duplas(), duplaAdd: l => B.duplaAdd(l), duplaDel: id => B.duplaDel(id)
+    duplas: () => B.duplas(), duplaAdd: l => B.duplaAdd(l), duplaDel: id => B.duplaDel(id),
+    props: () => B.props()
   };
   /* o app pede estas peças como pedia ao Claude */
   const never = new Promise(() => {});
@@ -2600,11 +2667,11 @@ async function applyShot(r, c){
       if (r.s && o.id !== id && !byId.has(id)) { byId.delete(o.id); o.id = id; o.s = r.s; byId.set(id, o); }
       o.pic = pic; delete o.pu; delete o.nf;
       if (r.k != null) o.k = r.k; if (r.g) o.g = r.g; if (r.rc != null) o.rc = r.rc; if (r.rl != null) o.rl = r.rl; if (r.po) o.po = r.po;
-      return { st: 'updated', txt: 'Já estava no harém: atualizei foto e dados.', obj: o, prev };
+      return { st: 'updated', txt: 'Já estava no harém: atualizei foto e dados.' + (r.k == null ? ' Não li o kakera.' : ''), obj: o, prev };
     }
     o = { id, n: r.n, s: r.s, k: r.k, pic, at: Date.now(), ...(r.g ? { g: r.g } : {}), ...(r.rc != null ? { rc: r.rc } : {}), ...(r.rl != null ? { rl: r.rl } : {}), ...(r.po ? { po: r.po } : {}) };
     items.push(o); byId.set(id, o);
-    return { st: 'added', txt: 'Adicionado ao harém.', obj: o, prev: null };
+    return { st: 'added', txt: 'Adicionado ao harém.' + (r.k == null ? ' Não li o kakera.' : ''), obj: o, prev: null };
   }
   if (r.kind === 'site') {
     const pickOf = txt => {
@@ -3300,7 +3367,8 @@ async function start(p, fresh){
   setInterval(() => loadFriends(), 120000);
   let wz = null; try { wz = localStorage.getItem('mudae-wz-' + p.id); } catch (e) {}
   if (!A.items.length && !A.wish.length && !wz) wizard();
-  loadFriends();
+  await loadFriends();
+  loadProps(); setInterval(loadProps, 60000);
 }
 
 /* ---------- fotos de todos ---------- */
@@ -3489,7 +3557,9 @@ const compOf = c => { const ids = new Set(c.items.map(i => i.id)); return Object
 function topSer(c, id){
   const cr = crowns(), l = [...serCount(c.items)].sort((a, b) => b[1].n - a[1].n).slice(0, 5);
   if (!l.length) return '';
-  return `<div class="tsr">${l.map(([k, e]) => { const w = cr.get(k), mine = w && w.id === id; return `<span${mine ? ' class="cw"' : ''}>${mine ? '<i>♛</i>' : ''}<b>${esc(e.s)}</b>${fmt(e.n)}</span>`; }).join('')}</div>`;
+  let any = false;
+  const h = l.map(([k, e]) => { const w = cr.get(k), mine = w && w.id === id; if (mine) any = true; return `<span${mine ? ' class="cw" title="Ninguém do servidor tem mais dessa série"' : ''}>${mine ? '<i>♛</i>' : ''}<b>${esc(e.s)}</b>${fmt(e.n)}</span>`; }).join('');
+  return `<h3 class="pvh">Séries que mais tem</h3><div class="tsr">${h}</div>${any ? '<p class="tsl">♛ ninguém do servidor tem mais</p>' : ''}`;
 }
 function conq(c, id){
   const its = c.items, ka = its.reduce((s, i) => s + (i.k || 0), 0), pics = its.filter(i => i.pic || POOL.has(i.id)).length;
@@ -3520,12 +3590,12 @@ function cmpHTML(c, nome){
   const sa = [...a.keys()].filter(k => !b.has(k)).length, sb = [...b.keys()].filter(k => !a.has(k)).length;
   return `<div class="cmp"><p class="note">${fmt(com.length)} séries em comum · ${fmt(sa)} só suas · ${fmt(sb)} só de @${esc(nome)}</p>${com.length ? `<table><thead><tr><th>Série</th><th>Você</th><th>@${esc(nome)}</th></tr></thead><tbody>${com.slice(0, 30).map(([s, x, y]) => `<tr><td>${esc(s)}</td><td${x > y ? ' class="w"' : ''}>${fmt(x)}</td><td${y > x ? ' class="w"' : ''}>${fmt(y)}</td></tr>`).join('')}</tbody></table>` : ''}</div>`;
 }
-function amtBar(){ return `<div class="amt" role="tablist">${[['perfis', 'Perfis'], ['trocas', 'Trocas'], ['servidor', 'Servidor']].map(([k, l]) => `<button type="button" role="tab" data-amt="${k}" aria-selected="${AMTAB === k}">${l}</button>`).join('')}</div>`; }
+function amtBar(){ return `<div class="amt" role="tablist">${[['perfis', 'Perfis'], ['trocas', 'Trocas'], ['propostas', 'Propostas'], ['servidor', 'Servidor']].map(([k, l]) => `<button type="button" role="tab" data-amt="${k}" aria-selected="${AMTAB === k}">${l}${k === 'propostas' && prCount() ? `<i class="prn">${prCount()}</i>` : ''}</button>`).join('')}</div>`; }
 function trocaGrid(){
   const qt = toks(SQ.t), mine = mineIds(), wk = wishKeys(), out = [];
   for (const p of people()) for (const i of p.items) if (offer(p, i.id) && fz(qt, i.n + ' ' + (i.s || ''))) out.push([p, i]);
   out.sort((x, y) => (y[1].k || 0) - (x[1].k || 0));
-  return out.length ? out.slice(0, 240).map(([p, i]) => fcard(i, p.me ? null : mine, p.me ? null : wk, { troca: p.troca, venda: p.venda, dono: p.me ? 'você' : '@' + p.nome })).join('') : '<div class="empty">Ninguém marcou nada ainda.</div>';
+  return out.length ? out.slice(0, 240).map(([p, i]) => fcard(i, p.me ? null : mine, p.me ? null : wk, { troca: p.troca, venda: p.venda, dono: p.me ? 'você' : '@' + p.nome, uid: p.id })).join('') : '<div class="empty">Ninguém marcou nada ainda.</div>';
 }
 function whoRes(){
   const qt = toks(SQ.q); if (!qt.length) return '';
@@ -3552,8 +3622,103 @@ function srvHTML(){
   ${wish.length ? `<div class="sbx"><h3>Da sua wishlist</h3>${wish.map(([w, l]) => `<div class="mrl"><b>${esc(w.n)}</b><span>com @${l.map(esc).join(', @')}</span></div>`).join('')}</div>` : ''}
   <div class="sbx"><h3>Ranking</h3><table class="rkt"><thead><tr><th></th><th></th><th>Kakera</th><th>Personagens</th><th>Completas</th><th>♛</th></tr></thead><tbody>${rk.map((r, n) => `<tr${r.p.me ? ' class="me"' : ''}><td>${n + 1}</td><td>${r.p.me ? 'Você' : '@' + esc(r.p.nome)}</td><td>${fmt(r.k)}</td><td>${fmt(r.n)}</td><td>${fmt(r.c)}</td><td>${fmt(r.w)}</td></tr>`).join('')}</tbody></table></div>
   <div class="sbx"><h3>Mural</h3>${mural()}</div>
-  ${coroas.length ? `<div class="sbx"><h3>Coroas</h3><div class="crl">${coroas.slice(0, 60).map(x => `<span${x.id === ME.id ? ' class="cw"' : ''}><i>♛</i><b>${esc(x.s)}</b>${x.id === ME.id ? 'você' : '@' + esc(x.nome)} ${fmt(x.n)}${x.vs ? ` × ${fmt(x.vs)}` : ''}</span>`).join('')}</div></div>` : ''}
+  ${coroas.length ? `<div class="sbx"><h3>Coroas</h3><p class="tsl">♛ quem mais tem de cada série</p><div class="crl">${coroas.slice(0, 60).map(x => `<span${x.id === ME.id ? ' class="cw"' : ''}><i>♛</i><b>${esc(x.s)}</b>${x.id === ME.id ? 'você' : '@' + esc(x.nome)} ${fmt(x.n)}${x.vs ? ` × ${fmt(x.vs)}` : ''}</span>`).join('')}</div></div>` : ''}
   </div>`;
+}
+/* ---------- propostas de compra e troca ---------- */
+let PROPS = null, PROPERR = '', PRSEEN = new Set();
+const prSeenKey = () => 'mudae-prv-' + (ME && ME.id);
+const prIn = () => (PROPS || []).filter(x => x.para === ME.id && x.status === 'aberta');
+const prAns = () => (PROPS || []).filter(x => x.de === ME.id && (x.status === 'aceita' || x.status === 'recusada') && !x.visto);
+const prCount = () => prIn().length + prAns().length;
+const nomeDe = id => id === ME.id ? 'você' : '@' + ((FR.get(id) || PERFIS.find(p => p.id === id) || {}).nome || '?');
+const itemOf = (uid, cid) => (uid === ME.id ? A.items : ((FR.get(uid) || {}).items || [])).find(i => i.id === cid) || null;
+const nmOf = (i, cid) => i ? i.n : String(cid || '').split('|')[0].replace(/\b\w/g, m => m.toUpperCase());
+function prThumb(i, cid){ const u = i && picOfItem(i); return `<span class="prt">${u ? `<img alt="" loading="lazy" src="${esc(u)}">` : `<span class="ini">${esc(nmOf(i, cid).trim().slice(0, 1).toUpperCase())}</span>`}</span>`; }
+function prText(x){
+  const a = itemOf(x.para, x.alvo), o = x.oferta ? itemOf(x.de, x.oferta) : null, an = `<b>${esc(nmOf(a, x.alvo))}</b>`, on = `<b>${esc(nmOf(o, x.oferta))}</b>`;
+  if (x.para === ME.id) {
+    if (x.status !== 'aberta' && x.status !== 'cancelada') return `Você ${x.status === 'aceita' ? 'aceitou' : 'recusou'}: ${esc(nomeDe(x.de))} ${x.tipo === 'compra' ? `por ${an}, ${KA}${fmt(x.kakera)}` : `trocar ${on} por ${an}`}`;
+    return `<b>${esc(nomeDe(x.de))}</b> quer ${x.tipo === 'compra' ? `comprar ${an} por ${KA}${fmt(x.kakera)}` : `${an} e oferece ${on}`}`;
+  }
+  if (x.status === 'aceita' || x.status === 'recusada') return `<b>${esc(nomeDe(x.para))}</b> ${x.status === 'aceita' ? 'aceitou' : 'recusou'} sua proposta por ${an}`;
+  return `Você ofereceu ${x.tipo === 'compra' ? `${KA}${fmt(x.kakera)}` : on} por ${an} de <b>${esc(nomeDe(x.para))}</b>`;
+}
+function prRow(x){
+  const a = itemOf(x.para, x.alvo), o = x.oferta ? itemOf(x.de, x.oferta) : null, rec = x.para === ME.id;
+  const st = x.status === 'aberta' ? (rec ? `<button type="button" class="pri" data-pra="sim" data-id="${x.id}">Aceitar</button><button type="button" data-pra="nao" data-id="${x.id}">Recusar</button>` : `<em class="prs">Esperando</em><button type="button" class="lnk" data-pra="cancela" data-id="${x.id}">Cancelar</button>`)
+    : x.status === 'aceita' ? '<em class="prs ok">Aceita. Combinem no Discord.</em>' : `<em class="prs">${x.status === 'recusada' ? 'Recusada' : 'Cancelada'}</em>`;
+  const d = new Date(x.resp || x.em);
+  return `<div class="prr${x.status === 'aberta' ? ' op' : ''}"><div class="prp">${prThumb(a, x.alvo)}${x.tipo === 'troca' ? `<span class="prx2">⇄</span>${prThumb(o, x.oferta)}` : ''}</div><div class="prb"><span>${prText(x)}</span><small>${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}</small><div class="pra">${st}</div></div></div>`;
+}
+function propsHTML(){
+  if (PROPS === null) return '<p class="note">Carregando…</p>';
+  const rec = PROPS.filter(x => x.para === ME.id), env = PROPS.filter(x => x.de === ME.id);
+  const ord = l => l.slice().sort((a, b) => (b.status === 'aberta') - (a.status === 'aberta') || Date.parse(b.resp || b.em) - Date.parse(a.resp || a.em));
+  return `${PROPERR ? `<p class="note">${esc(PROPERR)}</p>` : ''}<div class="srv"><div class="sbx"><h3>Recebidas</h3>${rec.length ? ord(rec).map(prRow).join('') : '<p class="note">Nenhuma.</p>'}</div><div class="sbx"><h3>Enviadas</h3>${env.length ? ord(env).map(prRow).join('') : '<p class="note">Aperte Propor num personagem de um amigo.</p>'}</div></div>`;
+}
+function prBadge(){
+  const ab = $('amgb'); if (!ab) return;
+  let b = ab.querySelector('.prn'); if (!b) { b = document.createElement('i'); b.className = 'prn'; ab.appendChild(b); }
+  const n = prCount(); b.textContent = n; b.hidden = !n;
+}
+function openProps(){ AMTAB = 'propostas'; VIEW = null; closeEditor(); if (location.hash !== '#amigos') { location.hash = 'amigos'; A.tab(); } else renderAmigos(); window.scrollTo({ top: $('pane-amigos').offsetTop - 20, behavior: 'smooth' }); }
+function prPop(){
+  const nw = [...prIn(), ...prAns()].filter(x => !PRSEEN.has(x.id + x.status));
+  const old = $('prpop'); if (old) old.remove();
+  if (!nw.length) return;
+  const w = document.createElement('div'); w.id = 'prpop'; w.className = 'prpop'; w.setAttribute('role', 'status');
+  w.innerHTML = `<button type="button" class="prz" aria-label="Fechar">×</button>${nw.slice(0, 3).map(x => `<button type="button" class="prg">${prThumb(itemOf(x.para, x.alvo), x.alvo)}<span>${prText(x)}</span></button>`).join('')}${nw.length > 3 ? `<small>e mais ${nw.length - 3}</small>` : ''}`;
+  w.onclick = e => { for (const x of nw) PRSEEN.add(x.id + x.status); try { localStorage.setItem(prSeenKey(), JSON.stringify([...PRSEEN].slice(-500))); } catch (err) {} w.remove(); if (!e.target.closest('.prz')) openProps(); };
+  document.body.appendChild(w);
+}
+async function loadProps(){
+  if (!PRSEEN.size) { try { PRSEEN = new Set(JSON.parse(localStorage.getItem(prSeenKey()) || '[]')); } catch (e) {} }
+  const was = JSON.stringify(PROPS);
+  try { PROPS = (await NET.props()) || []; PROPERR = ''; } catch (e) { PROPERR = e.message || 'Não deu certo.'; PROPS = PROPS || []; }
+  prBadge(); prPop();
+  if (was !== JSON.stringify(PROPS) && !VIEW && cur() === 'amigos' && !$('prm')) renderKeep();
+}
+async function prAct(id, what){
+  try {
+    if (what === 'cancela') await NET.rpc('cancelar', { p_id: id });
+    else await NET.rpc('responder', { p_id: id, p_aceita: what === 'sim' });
+  } catch (e) { PROPERR = e.message; }
+  await loadProps(); renderKeep();
+}
+function propor(uid, cid){
+  const c = FR.get(uid), i = c && c.items.find(x => x.id === cid); if (!i) return;
+  const old = $('prm'); if (old) old.remove();
+  const w = document.createElement('div'); w.className = 'ol'; w.id = 'prm';
+  let tipo = 'compra', sel = '', q = '';
+  w.innerHTML = `<div class="olc prm"><div class="prh">${prThumb(i, cid)}<div><b>${esc(i.n)}</b><span>${esc(i.s || '')}</span><span>de @${esc(c.nome)}${i.k != null ? ` · ${KA}${fmt(i.k)}` : ''}</span></div></div>
+    <div class="amt" role="tablist"><button type="button" role="tab" data-pt="compra" aria-selected="true">Comprar</button><button type="button" role="tab" data-pt="troca" aria-selected="false">Trocar</button></div>
+    <div id="prc"></div><p class="olm" role="alert"></p>
+    <div class="wzb"><button type="button" class="pri" id="prok">Enviar</button><button type="button" id="prno">Cancelar</button></div></div>`;
+  document.body.appendChild(w);
+  const msg = t => { w.querySelector('.olm').textContent = t; };
+  const list = () => { const qt = toks(q); return A.items.filter(x => fz(qt, x.n + ' ' + (x.s || ''))).sort((a, b) => (b.k || 0) - (a.k || 0)).slice(0, 80).map(x => `<button type="button" class="pro${x.id === sel ? ' on' : ''}" data-id="${esc(x.id)}">${prThumb(x, x.id)}<b>${esc(x.n)}</b><span>${esc(x.s || '')}</span>${x.k != null ? `<small>${KA}${fmt(x.k)}</small>` : ''}</button>`).join('') || '<p class="note">Nenhum.</p>'; };
+  const draw = () => {
+    w.querySelectorAll('[data-pt]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.pt === tipo)));
+    $('prc').innerHTML = tipo === 'compra' ? `<label>Quantos kakera?<input id="prk" type="number" min="1" step="1" inputmode="numeric" value="${i.k || ''}"></label>`
+      : `<input id="prq" type="search" placeholder="Buscar seu personagem" value="${esc(q)}" autocomplete="off"><div class="prl" id="prl">${list()}</div>`;
+    if (tipo === 'troca') $('prq').oninput = e => { q = e.target.value; $('prl').innerHTML = list(); };
+    msg('');
+  };
+  w.addEventListener('click', async e => {
+    const t = e.target.closest('[data-pt]'); if (t) { tipo = t.dataset.pt; draw(); return; }
+    const o = e.target.closest('.pro'); if (o) { sel = o.dataset.id; w.querySelectorAll('.pro').forEach(b => b.classList.toggle('on', b.dataset.id === sel)); msg(''); return; }
+    if (e.target.closest('#prno') || e.target === w) { w.remove(); return; }
+    if (e.target.closest('#prok')) {
+      const a = { p_para: uid, p_alvo: cid, p_tipo: tipo };
+      if (tipo === 'compra') { const k = Math.round(+$('prk').value); if (!(k >= 1)) { msg('Diga quantos kakera.'); return; } a.p_kakera = k; }
+      else { if (!sel) { msg('Escolha um personagem seu.'); return; } a.p_oferta = sel; }
+      const b = $('prok'); b.disabled = true; msg('Enviando…');
+      try { await NET.rpc('propor', a); msg('Enviada.'); await loadProps(); setTimeout(() => w.remove(), 900); }
+      catch (err) { b.disabled = false; msg(err.message || 'Não deu certo.'); }
+    }
+  });
+  draw();
 }
 function renderAmigos(){
   const el = $('amg');
@@ -3562,6 +3727,7 @@ function renderAmigos(){
     const mine = list.find(p => p.id === ME.id) || { id: ME.id, nome: ME.nome };
     mine.resumo = resumo();
     if (AMTAB === 'trocas') { el.innerHTML = `${amtBar()}${trocasHTML()}<div class="ftb"><input id="tq" type="search" placeholder="Buscar" value="${esc(SQ.t)}"></div><div class="grid" id="tgrid">${trocaGrid()}</div>`; $('tq').oninput = e => { SQ.t = e.target.value; $('tgrid').innerHTML = trocaGrid(); }; return; }
+    if (AMTAB === 'propostas') { el.innerHTML = amtBar() + propsHTML(); if (prAns().length) { for (const x of prAns()) x.visto = true; NET.rpc('ja_vi').catch(() => {}); prBadge(); } return; }
     if (AMTAB === 'servidor') { el.innerHTML = amtBar() + srvHTML(); $('sq').oninput = e => { SQ.q = e.target.value; $('sqr').innerHTML = whoRes(); }; return; }
     el.innerHTML = `${amtBar()}${ADM ? '<div class="row"><button type="button" id="admb">Painel do dono</button></div>' : ''}<div class="pfs">${[mine, ...list.filter(p => p.id !== ME.id)].map(p => pfCard(p, p.id === ME.id)).join('')}</div>${list.length < 2 ? '<p class="note">Quando os amigos criarem perfil, eles aparecem aqui.</p>' : ''}`;
     return;
@@ -3583,13 +3749,13 @@ function renderAmigos(){
   }
   const comp = Object.entries(c.series || {}).filter(([sk, m]) => m && (m.roster || []).length && m.roster.every(n => ids.has(MP.key(n, sk)))).length;
   const nums = L.num ? `<div class="stats"><div class="stat"><b>${fmt(its.length)}</b><span>personagens</span></div><div class="stat k"><b>${fmt(ka)}</b><span>${KA} kakera somados</span></div><div class="stat"><b>${fmt(new Set(its.map(i => i.s)).size)}</b><span>séries</span></div><div class="stat"><b>${fmt(comp)}</b><span>séries completas</span></div></div>` : '';
-  const mine = mineIds(), wk = wishKeys(), op = { own, troca: c.troca, venda: c.venda, fix: L.fix };
+  const mine = mineIds(), wk = wishKeys(), op = { own, troca: c.troca, venda: c.venda, fix: L.fix, uid: VIEW };
   const vit = L.vit.map(id => byId.get(id)).filter(Boolean);
   el.innerHTML = `<div class="pfv ${cls}" style="${esc(st)}">
     ${L.capa ? `<div class="pcap"><img alt="" src="${esc(NET.url(L.capa))}" style="object-position:${L.cx}% ${L.cy}%${L.cz > 100 ? `;transform:scale(${L.cz / 100});transform-origin:${L.cx}% ${L.cy}%` : ''}"></div>` : ''}
     <div class="fvhd"><button type="button" class="bk">‹ Amigos</button>${L.av ? `<img class="pav" alt="" src="${esc(NET.url(L.av))}">` : `<span class="pav pav0" aria-hidden="true">${esc((c.nome || '?').slice(0, 1).toUpperCase())}</span>`}<h2>@${esc(c.nome)}</h2>${pr ? `<span class="ptw">Torre ${fmt(pr.tower)}${pr.active && pr.active.length ? ` · andares ${pr.active.join(', ')}` : ''}</span>${medals(pr.badges)}` : ''}${own ? '<button type="button" class="pri" id="pved">Editar perfil</button>' : ''}</div>
     ${L.bio ? `<p class="pbio">${esc(L.bio)}</p>` : ''}
-    ${hero}${ser}${topSer(c, VIEW)}${nums}${!own ? `<div class="row"><button type="button" id="cmpb" aria-pressed="${CMP}">Comparar comigo</button></div>${CMP ? cmpHTML(c, c.nome) : ''}` : ''}${conq(c, VIEW)}${tline(its)}
+    ${hero}${ser}${L.tops ? topSer(c, VIEW) : ''}${nums}${!own ? `<div class="row"><button type="button" id="cmpb" aria-pressed="${CMP}">Comparar comigo</button></div>${CMP ? cmpHTML(c, c.nome) : ''}` : ''}${conq(c, VIEW)}${tline(its)}
     ${vit.length ? `<h3 class="pvh">Vitrine</h3><div class="ffv pvit">${vit.map(i => fcard(i, mine, wk, op)).join('')}</div>` : ''}
     ${fav.length ? `<h3 class="pvh">Favoritos</h3><div class="ffv" id="pvfav">${fav.map(i => fcard(i, mine, wk, { ...op, mv: own })).join('')}</div>` : ''}
     <div class="ftb"><input id="fq" type="search" placeholder="Buscar nome ou série" value="${esc(fstate.q)}"><select id="fs"><option value="kd">Mais kakera</option><option value="r">Mais recentes</option><option value="n">Nome</option><option value="s">Série</option></select><select id="ff">${own ? '<option value="">Todos</option><option value="t">Pra troca</option>' : '<option value="">Todos</option><option value="t">Pra troca</option><option value="no">Que eu não tenho</option><option value="w">Da minha wishlist</option><option value="eu">Que eu também tenho</option>'}</select></div>
@@ -3610,7 +3776,7 @@ function fcard(i, mine, wk, op){
   op = op || {};
   const u = picOfItem(i), tr = op.troca && op.troca.has(i.id), vd = !tr && op.venda && op.venda.has(i.id);
   const tags = [!op.own && mine && mine.has(i.id) ? '<em class="ftg eu">você tem</em>' : '', !op.own && wk && inWish(i, wk) ? '<em class="ftg ws">wishlist</em>' : '', tr ? '<em class="ftg tr">pra troca</em>' : '', vd ? '<em class="ftg tr">à venda</em>' : '', op.dono ? `<em class="ftg dn">${esc(op.dono)}</em>` : ''].join('');
-  const act = op.own ? `<span class="fact">${op.mv ? `<button type="button" class="mvb" data-id="${esc(i.id)}" data-d="-1" aria-label="Mover pra trás">‹</button><button type="button" class="mvb" data-id="${esc(i.id)}" data-d="1" aria-label="Mover pra frente">›</button>` : ''}<button type="button" class="fxb${op.fix === i.id ? ' on' : ''}" data-id="${esc(i.id)}">${op.fix === i.id ? 'Fixado' : 'Fixar'}</button><button type="button" class="tcb${tr || vd ? ' on' : ''}" data-id="${esc(i.id)}">${vd ? 'Vende' : 'Troca'}</button></span>` : '';
+  const act = op.own ? `<span class="fact">${op.mv ? `<button type="button" class="mvb" data-id="${esc(i.id)}" data-d="-1" aria-label="Mover pra trás">‹</button><button type="button" class="mvb" data-id="${esc(i.id)}" data-d="1" aria-label="Mover pra frente">›</button>` : ''}<button type="button" class="fxb${op.fix === i.id ? ' on' : ''}" data-id="${esc(i.id)}">${op.fix === i.id ? 'Fixado' : 'Fixar'}</button><button type="button" class="tcb${tr || vd ? ' on' : ''}" data-id="${esc(i.id)}" title="Aparece em Amigos, Trocas">${vd ? 'À venda' : tr ? 'Pra troca' : 'Ofertar'}</button></span>` : op.uid && op.uid !== ME.id ? `<span class="fact"><button type="button" class="ppb" data-u="${esc(op.uid)}" data-id="${esc(i.id)}">Propor</button></span>` : '';
   return `<div class="card${i.fav ? ' fav' : ''}"><div class="ph">${u ? `<img loading="lazy" alt="" draggable="false" src="${esc(u)}">` : `<span class="ini">${esc(i.n.trim().slice(0, 1).toUpperCase())}</span>`}${i.q ? `<span class="qd" tabindex="0" role="button" aria-label="Frase de ${esc(i.n)}"><span class="qb">“${esc(i.q)}”</span></span>` : ''}${i.k != null ? `<span class="kb"><svg><use href="#ka"/></svg>${fmt(i.k)}</span>` : ''}${act}</div><div class="meta"><b>${esc(i.n)}</b><span>${esc(i.s || '')}</span>${tags ? `<div class="mx">${tags}</div>` : ''}</div></div>`;
 }
 function fgrid(){
@@ -3620,7 +3786,7 @@ function fgrid(){
   let v = c.items.filter(i => fz(qt, i.n + ' ' + (i.s || '')) && (!f || (f === 't' ? offer(c, i.id) : f === 'no' ? !mine.has(i.id) : f === 'eu' ? mine.has(i.id) : inWish(i, wk))));
   const by = { kd: (a, b) => (b.k ?? -1) - (a.k ?? -1), n: (a, b) => a.n.localeCompare(b.n), s: (a, b) => (a.s || '~').localeCompare(b.s || '~') || a.n.localeCompare(b.n), r: (a, b) => (b.at || 0) - (a.at || 0) }[fstate.s];
   v.sort(by);
-  const op = { own, troca: c.troca, venda: c.venda, fix: L.fix };
+  const op = { own, troca: c.troca, venda: c.venda, fix: L.fix, uid: VIEW };
   $('fgrid').innerHTML = v.length ? v.slice(0, fShown).map(i => fcard(i, mine, wk, op)).join('') : '<div class="empty">Nenhum assim.</div>';
   $('fmore').hidden = v.length <= fShown;
 }
@@ -3632,6 +3798,8 @@ $('amg').addEventListener('click', async e => {
   if (e.target.closest('#pvunfix')) { await setLook({ ...LOOK, fix: '' }); return; }
   const fx = e.target.closest('.fxb'); if (fx) { e.stopPropagation(); await setLook({ ...LOOK, fix: LOOK.fix === fx.dataset.id ? '' : fx.dataset.id }); return; }
   const mv = e.target.closest('.mvb'); if (mv) { e.stopPropagation(); const ids = [...document.querySelectorAll('#pvfav .fxb')].map(x => x.dataset.id), n = ids.indexOf(mv.dataset.id), m = n + +mv.dataset.d; if (n < 0 || m < 0 || m >= ids.length) return; [ids[n], ids[m]] = [ids[m], ids[n]]; await setLook({ ...LOOK, fo: ids }); return; }
+  const pp = e.target.closest('.ppb'); if (pp) { e.stopPropagation(); propor(pp.dataset.u, pp.dataset.id); return; }
+  const pa = e.target.closest('[data-pra]'); if (pa) { e.stopPropagation(); await prAct(+pa.dataset.id, pa.dataset.pra); return; }
   const tc = e.target.closest('.tcb'); if (tc) { e.stopPropagation(); const id = tc.dataset.id; if (TROCA.has(id)) { TROCA.delete(id); VENDA.add(id); } else if (VENDA.has(id)) VENDA.delete(id); else TROCA.add(id); renderKeep(); try { await NET.docSet('x-troca', { ids: [...TROCA], venda: [...VENDA] }); } catch (err) {} return; }
   const at = e.target.closest('[data-amt]'); if (at) { AMTAB = at.dataset.amt; renderAmigos(); return; }
   if (e.target.closest('#cmpb')) { CMP = !CMP; renderKeep(); return; }
@@ -3664,6 +3832,7 @@ function cleanLook(l){
     vit: Array.isArray(l.vit) ? [...new Set(l.vit.filter(x => typeof x === 'string'))].slice(0, 5) : [],
     ser: s(l.ser, 200),
     num: l.num !== false,
+    tops: l.tops === true,
     fo: Array.isArray(l.fo) ? [...new Set(l.fo.filter(x => typeof x === 'string' && x.length <= 300))].slice(0, 1000) : []
   };
 }
@@ -3701,6 +3870,7 @@ function openEditor(){
     <div class="ef"><span>Vitrine (até 5)</span><div class="erow"><input id="e-vin" list="e-own" placeholder="Personagem" autocomplete="off"><button type="button" id="e-vadd">Pôr</button></div><div class="echips" id="e-vl"></div></div>
     <label>Série do coração<select id="e-ser"><option value="">Não mostrar</option><option value="*">A que eu mais tenho</option>${sers.map(([s, n]) => `<option value="${esc(s)}">${esc(s)} (${n})</option>`).join('')}</select></label>
     <label class="chk"><input type="checkbox" id="e-num"${DRAFT.num ? ' checked' : ''}> Números em destaque</label>
+    <label class="chk"><input type="checkbox" id="e-tops"${DRAFT.tops ? ' checked' : ''}> Séries que mais tenho</label>
     <p class="olm" role="alert"></p>
     <div class="wzb"><button type="button" class="pri" id="e-ok">Salvar</button><button type="button" id="e-no">Cancelar</button></div>
     <datalist id="e-own">${A.items.map(i => `<option value="${esc(lab(i))}">`).join('')}</datalist>`;
@@ -3737,6 +3907,7 @@ function openEditor(){
   $('e-vl').onclick = e => { const b = e.target.closest('button[data-id]'); if (!b) return; DRAFT.vit = DRAFT.vit.filter(x => x !== b.dataset.id); upd(); };
   $('e-ser').onchange = () => { DRAFT.ser = $('e-ser').value; upd(); };
   $('e-num').onchange = () => { DRAFT.num = $('e-num').checked; upd(); };
+  $('e-tops').onchange = () => { DRAFT.tops = $('e-tops').checked; upd(); };
   $('e-no').onclick = () => { closeEditor(); renderKeep(); };
   $('e-ok').onclick = async () => {
     const b = $('e-ok'); b.disabled = true; msg('Salvando…');
