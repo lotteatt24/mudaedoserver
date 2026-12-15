@@ -1521,6 +1521,7 @@ document.addEventListener('click', e => { const a = e.target.closest && e.target
 .echips{display:flex;flex-wrap:wrap;gap:6px}.echips span{background:var(--chip);border-radius:999px;padding:2px 4px 2px 10px;font-size:13px;color:var(--ink);display:inline-flex;align-items:center;gap:4px}.echips button{min-height:22px;width:22px;padding:0;border:0;border-radius:50%;background:none;color:var(--mute)}
 .trc{margin-top:20px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:12px 16px}.trc h3{margin:0 0 8px;font-size:16px}.trr{display:flex;flex-direction:column;gap:2px;padding:6px 0;border-top:1px solid var(--line);font-size:14px}.trr:first-of-type{border-top:0}.trn{font-weight:700}
 .adml{display:flex;flex-direction:column;gap:6px;max-height:40vh;overflow:auto}.adml div{display:flex;justify-content:space-between;align-items:center;gap:8px}.adml button{min-height:32px}
+.admh{margin:6px 0 0;font-size:15px}.admfo{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.admfo select{flex:1 1 220px;min-height:34px}.admfo .btn,.admfo button{min-height:34px}
 .nov{position:fixed;right:18px;bottom:18px;z-index:40}.novb{width:52px;height:52px;min-height:0;padding:0;border-radius:50%;background:var(--rose);border:0;color:#fff;display:grid;place-items:center;box-shadow:0 8px 24px rgb(0 0 0 / .3);position:relative}.novb svg{width:24px;height:24px}
 .novb i{position:absolute;top:-2px;right:-2px;min-width:20px;height:20px;border-radius:999px;background:#fff;color:#c92a62;font:700 11px/20px Rubik,system-ui,sans-serif;font-style:normal;padding:0 5px}
 .novp{display:none;position:absolute;right:0;bottom:62px;width:min(340px,calc(100vw - 36px));max-height:60vh;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:12px 14px;box-shadow:0 20px 50px rgb(0 0 0 / .35)}.nov.on .novp{display:block}
@@ -1609,6 +1610,7 @@ const NET = (() => {
     if (/column.*nota|nota.*does not exist/i.test(m)) return 'Falta rodar o SQL novo no Supabase.';
     if (/codigo errado/i.test(m)) return 'Código do grupo errado.';
     if (/so o dono/i.test(m)) return 'Só o dono do site pode fazer isso.';
+    if (/lista grande/i.test(m)) return 'Lista grande demais.';
     if (/codigo curto/i.test(m)) return 'O código precisa de pelo menos 6 letras.';
     if (/nao apaga voce/i.test(m)) return 'Seu próprio perfil não dá pra apagar aqui.';
     if (/ja tem proposta/i.test(m)) return 'Você já mandou proposta por esse. Espere a resposta.';
@@ -1739,6 +1741,7 @@ const NET = (() => {
       if (!adm) throw new Error(pt('so o dono'));
       if (n === 'adm_codigo') return DM._cod || 'cassino-98e3v2';
       if (n === 'adm_trocar_codigo') { if (String(a.p_novo || '').trim().length < 6) throw new Error(pt('codigo curto')); DM._cod = a.p_novo.trim(); return null; }
+      if (n === 'adm_fotos') { let k = 0; for (const x of a.p_lista || []) if (!DEMO.fotos[x.cid] && DEMO.blobs[x.path]) { DEMO.fotos[x.cid] = x.path; k++; } return k; }
       if (n === 'adm_apagar') { if (a.p_id === me.id) throw new Error(pt('nao apaga voce')); DEMO.perfis = DEMO.perfis.filter(p => p.id !== a.p_id); delete DEMO.docs[a.p_id]; return null; }
     },
     resumo: async r => { const p = DEMO.perfis.find(x => x.id === me.id); if (p) { p.resumo = r; p.atualizado = new Date().toISOString(); } },
@@ -4197,9 +4200,29 @@ async function admin(){
     w.innerHTML = `<div class="olc"><h2>Painel do dono</h2>
       <p class="olp">Código do grupo agora: <b>${esc(cod || '?')}</b></p>
       <form class="olf" id="admf"><label>Código novo<input name="cod" required minlength="6" autocomplete="off" spellcheck="false"></label><button type="submit">Trocar código</button></form>
+      <h3 class="admh">Fotos de um perfil</h3>
+      <div class="admfo"><select id="admp">${admOpts()}</select><button type="button" id="admdl">Baixar lista</button><a class="btn" href="buscar-fotos-mudae.bat" download>Programa</a><label class="btn">Subir fotos<input type="file" id="admup" accept=".json,application/json" multiple hidden></label></div>
+      <h3 class="admh">Perfis</h3>
       <div class="adml">${PERFIS.filter(p => p.id !== ME.id).map(p => `<div><span>@${esc(p.nome)}</span><button type="button" data-u="${esc(p.id)}" data-n="${esc(p.nome)}">Apagar</button></div>`).join('') || '<p class="olp">Nenhum outro perfil.</p>'}</div>
       <p class="olm" role="alert">${esc(m || '')}</p><button type="button" id="admx">Fechar</button></div>`;
     $('admx').onclick = () => { w.remove(); renderAmigos(); };
+    const msg = t => { w.querySelector('.olm').textContent = t; };
+    if (ADMSEL) $('admp').value = ADMSEL;
+    $('admp').onchange = e => { ADMSEL = e.target.value; };
+    $('admdl').onclick = () => {
+      const uid = $('admp').value, nome = nomeOf(uid), l = semFoto(uid);
+      if (!l.length) { msg(`@${nome} já tem foto em tudo.`); return; }
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([JSON.stringify({ app: 'mudae-colecao', v: 1, de: nome, items: l.map(i => ({ n: i.n, s: i.s })) })], { type: 'application/json' }));
+      a.download = `mudae-colecao-${String(nome).replace(/[^\w.-]+/g, '_')}.json`; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+      msg(`Lista de @${nome} baixada (${fmt(l.length)} sem foto).`);
+    };
+    $('admup').onchange = async e => {
+      const fs = [...e.target.files], uid = $('admp').value, nome = nomeOf(uid); e.target.value = '';
+      try { const n = await admFotos(fs, uid, msg); await draw(n ? `${fmt(n)} fotos novas pra @${nome}.` : `Nenhuma foto nova pra @${nome}.`); }
+      catch (err) { msg(err.message); }
+    };
     $('admf').onsubmit = async e => { e.preventDefault(); const v = e.target.elements.namedItem('cod').value.trim(); try { await NET.rpc('adm_trocar_codigo', { p_novo: v }); draw('Código trocado.'); } catch (err) { w.querySelector('.olm').textContent = err.message; } };
     w.querySelector('.adml').onclick = async e => {
       const b = e.target.closest('button[data-u]'); if (!b) return;
@@ -4207,7 +4230,45 @@ async function admin(){
       try { await NET.rpc('adm_apagar', { p_id: b.dataset.u }); FR.delete(b.dataset.u); draw(`@${b.dataset.n} foi apagado.`); } catch (err) { w.querySelector('.olm').textContent = err.message; }
     };
   };
+  if (!frLoaded) { w.innerHTML = '<div class="olc"><h2>Painel do dono</h2><p class="olp">Carregando…</p></div>'; await loadFriends(); }
   draw();
+}
+let ADMSEL = '';
+const nomeOf = uid => uid === ME.id ? ME.nome : ((FR.get(uid) || {}).nome || (PERFIS.find(p => p.id === uid) || {}).nome || '?');
+function semFoto(uid){
+  const its = uid === ME.id ? A.items : ((FR.get(uid) || {}).items || []);
+  return its.filter(i => i && i.n && !i.pic && !POOL.has(i.id));
+}
+function admOpts(){
+  const ps = [{ id: ME.id, nome: ME.nome }, ...PERFIS.filter(p => p.id !== ME.id)];
+  return ps.map(p => `<option value="${esc(p.id)}">@${esc(p.nome)} · ${fmt(semFoto(p.id).length)} sem foto</option>`).join('');
+}
+async function admFotos(files, uid, msg){
+  const miss = semFoto(uid), byK = new Map(miss.map(i => [i.id, i])), byN = new Map();
+  for (const i of miss) { const k = MP.norm(i.n); byN.set(k, byN.has(k) ? null : i); }
+  const want = new Map();
+  for (const f of files) {
+    let d; try { d = JSON.parse(await f.text()); } catch (e) { continue; }
+    for (const x of (Array.isArray(d) ? d : (d && d.items) || [])) {
+      if (!x || typeof x.pic !== 'string' || !x.pic.startsWith('d:data:image/')) continue;
+      const it = byK.get(MP.key(String(x.n || ''), String(x.s || ''))) || byN.get(MP.norm(String(x.n || '')));
+      if (it && !want.has(it.id)) want.set(it.id, x.pic.slice(2));
+    }
+  }
+  if (!want.size) return 0;
+  const ok = []; let q = 0;
+  for (const [cid, d] of want) {
+    q++; if (q % 5 === 1) msg(`Subindo fotos… ${fmt(q)} de ${fmt(want.size)}`);
+    try { ok.push({ cid, path: await NET.upload(blobOf(d)) }); } catch (e) {}
+  }
+  let n = 0;
+  for (let k = 0; k < ok.length; k += 300) {
+    const part = ok.slice(k, k + 300);
+    n += +(await NET.rpc('adm_fotos', { p_lista: part })) || 0;
+    for (const x of part) if (!POOL.has(x.cid)) POOL.set(x.cid, x.path);
+  }
+  fill();
+  return n;
 }
 
 /* ---------- novidades ---------- */
