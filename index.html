@@ -423,7 +423,7 @@ a.card,a.tk{color:inherit;text-decoration:none}
       <label class="chk" style="cursor:pointer"><input type="file" id="up" accept=".json,application/json" multiple hidden><span class="pri" style="border:1px solid var(--line);border-radius:10px;padding:10px 16px;color:var(--ink);font-weight:600">Restaurar de um arquivo</span></label>
       <button class="dan" id="wipe">Apagar minha coleção</button>
     </div>
-    <p class="note" style="opacity:.55;font-size:12px;margin:2px 0 0" id="ver">Versão 14/12, 18h30 · <a href="#colecao" id="tutb" style="color:inherit">Como usar</a></p>
+    <p class="note" style="opacity:.55;font-size:12px;margin:2px 0 0" id="ver">Versão 14/12, 22h · <a href="#colecao" id="tutb" style="color:inherit">Como usar</a></p>
     <p class="note" id="bnote">O arquivo leva a coleção inteira, com as fotos.</p>
     <label class="mename">Seu nome no Discord <input id="mename" autocomplete="off" spellcheck="false"></label>
   </section>
@@ -442,6 +442,7 @@ a.card,a.tk{color:inherit;text-decoration:none}
       <datalist id="slist"></datalist>
       <label>Kakera<input id="fk" type="number" min="0" inputmode="numeric"></label>
       <label>Frase<input id="fqt" maxlength="300" autocomplete="off"></label>
+      <label>Gênero<select id="fg"><option value="">—</option><option value="F">♀</option><option value="M">♂</option><option value="N">⚧</option></select></label>
       <p class="note" id="finfo"></p>
       <p class="note" id="fmsg" role="status"></p>
       <div id="dweb" hidden>
@@ -765,6 +766,7 @@ const MOCR = (() => {
   function fix(s, cands, min){
     if (!s || !cands || !cands.length) return s;
     let best = null, bs = 0; for (const c of cands) { const v = sim(s, c); if (v > bs) { bs = v; best = c; } }
+    if (bs >= (min || 0.8) && bs < 1) { const a = nrm(s), b = nrm(best); if (a.startsWith(b)) { const ext = a.slice(b.length); if (/^[a-z]{2,}/.test(ext) || /^ [a-z0-9]{3,}/.test(ext)) return s; } }
     return bs >= (min || 0.8) ? best : s;
   }
 
@@ -948,7 +950,15 @@ const MOCR = (() => {
     }
     // the emoji: first cluster clearly taller than the median glyph
     const hs = cl.map(c => c.b - c.t + 1).sort((p, q) => p - q), mh = hs[(hs.length - 1) >> 1];
-    const ei0 = cl.findIndex((c, i) => i > 0 && c.b - c.t + 1 > mh * 1.35);
+    // wide parts are digits glued by anti-aliasing: split again where no column is fully bright
+    const strong = (x, y) => lum(px(x, y)) - bg > 150;
+    for (let i = 0; i < sp.length; i++) {
+      const p = sp[i]; if (p.x1 - p.x0 + 1 <= mh * 0.9) continue;
+      const parts = []; let q = null;
+      for (let x = p.x0; x <= p.x1; x++) { let k = 0; for (let y = p.t; y <= p.b; y++) if (strong(x, y)) k++; if (k) { if (!q) { q = { ...p, x0: x, x1: x }; parts.push(q); } q.x1 = x; } else q = null; }
+      if (parts.length > 1) { sp.splice(i, 1, ...parts); i += parts.length - 1; }
+    }
+    const ei0 = cl.findIndex((c, i) => i > 0 && (c.b - c.t + 1 > mh * 1.35 || (c.sat > c.n * 0.4 && c.n > mh * 2 && c.b - c.t + 1 > mh)));
     if (ei0 < 1) return null;
     const emoji = cl[ei0], gl = sp.filter(p => p.src !== emoji && p.x1 < emoji.x0).map(p => { let t = 1e9, b = -1; for (let x = p.x0; x <= p.x1; x++) for (let y = p.src.t; y <= p.src.b; y++) if (core(x, y)) { t = Math.min(t, y); b = Math.max(b, y); } return { x0: p.x0, x1: p.x1, t, b }; });
     // drop stray marks far left of the number
@@ -958,6 +968,25 @@ const MOCR = (() => {
     return { ya, yb, emoji, glyphs: gl, digits, H, bg };
   }
 
+
+  // 1 or 7 by shape: a 7 has a bar across the top and a leg that leans left going down; a 1 is a straight stem
+  function oneSeven(im, r, g){
+    const lum = (x, y) => { const i = (y * im.width + x) * 4, d = im.data; return 0.3 * d[i] + 0.59 * d[i + 1] + 0.11 * d[i + 2]; };
+    const core = (x, y) => Math.abs(lum(x, y) - r.bg) > 90;
+    const W = g.x1 - g.x0 + 1, H = g.b - g.t + 1; if (H < 6 || W < 2) return null;
+    const cen = y => { let s = 0, n = 0; for (let x = g.x0; x <= g.x1; x++) if (core(x, y)) { s += x; n++; } return n ? s / n : null; };
+    let top = 0; for (let y = g.t; y <= g.t + Math.max(1, Math.round(H * 0.15)); y++) { let n = 0; for (let x = g.x0; x <= g.x1; x++) if (core(x, y)) n++; top = Math.max(top, n); }
+    const ys = [], xs = []; for (let y = Math.round(g.t + H * 0.4); y <= Math.round(g.t + H * 0.92); y++) { const c = cen(y); if (c != null) { ys.push(y); xs.push(c); } }
+    if (ys.length < 3) return null;
+    const my = ys.reduce((a, b) => a + b, 0) / ys.length, mx = xs.reduce((a, b) => a + b, 0) / xs.length;
+    let nu = 0, de = 0; for (let i = 0; i < ys.length; i++) { nu += (ys[i] - my) * (xs[i] - mx); de += (ys[i] - my) ** 2; }
+    const lean = -(nu / de) * (H * 0.52) / W, bar = top / W;
+    if (typeof window === "object" && window.__KDBG) window.__KDBG.push({ s17: [W, H, +bar.toFixed(2), +lean.toFixed(2)] });
+    const sc = lean + (W / H - 0.55) * 0.5;
+    if (sc > 0.085 && bar > 0.7) return '7';
+    if (sc < 0.03 && lean > -0.12) return '1';
+    return null;
+  }
   // reads the kakera number glyph by glyph, stopping right before the emoji
   async function kakRead(im, enc, y0, y1, x0, x1, from){
     const r = kakSeg(im, y0, y1, x0, x1, from); if (!r || !r.digits.length) return null;
@@ -985,6 +1014,7 @@ const MOCR = (() => {
           const t = await crop(lo, hi + 1, th, inv, psm);
           if (t.length === n) for (let j = 0; j < n; j++) add(at + j, t[j], 2);
         }
+        if (n === 1) { const top = [...pos[at]].sort((p, q) => q[1] - p[1])[0]; if (top && (top[0] === '1' || top[0] === '7')) { const v = oneSeven(im, r, g); if (v) add(at, v, 100); } }
         at += n;
       }
       const lo = r.digits[0].x0 - 2, hi = Math.min(r.digits[r.digits.length - 1].x1 + 2, r.emoji.x0 - 1);
@@ -1027,8 +1057,8 @@ const MOCR = (() => {
     let pk = 0, bl = 0, t = 0;
     for (let y = Math.floor(w.y); y < w.y + w.h && y < im.height; y++) for (let x = Math.floor(w.x); x < w.x + w.w && x < im.width; x++) {
       const [r, g, b] = px(im, x, y); t++;
-      if (r > 170 && g < 130 && b > 110 && r - g > 70) pk++;
-      else if (b > 160 && b - r > 60 && g < 200) bl++;
+      if (r > 120 && g < 130 && b > 60 && r - g > 70 && r > b) pk++;
+      else if (b > 130 && b - r > 60 && b > g + 15 && g < 200) bl++;
     }
     return t ? { pk: pk / t, bl: bl / t } : { pk: 0, bl: 0 };
   }
@@ -1059,7 +1089,8 @@ const MOCR = (() => {
     // name, series, pool lines are the first ones
     const top = L.filter(l => !/rank|pertence|belongs|^\s*(claims?|likes?)\s*:?\s*#/i.test(l.text));
     if (top[0]) { const l = top[0]; r.name = l.text.replace(/[|_]+$/, '').trim(); r._nl = { x0: l.x, y0: l.y, x1: l.x1, y1: l.y1, h: l.h, cf: l.words.reduce((a, w) => a + w.cf, 0) / l.words.length }; }
-    const pi = top.findIndex((l, i) => i > 0 && /[·•\-]\s*\d[\d.,]*/.test(l.text) && /[A-Za-z]/.test(l.text));
+    let pi = top.findIndex((l, i) => i > 0 && /[·•\-]\s*\d[\d.,]*/.test(l.text) && /[A-Za-z]/.test(l.text));
+    if (pi < 0) pi = top.findIndex((l, i) => i > 1 && i < 4 && /^[A-Za-z&' ]{4,}\s+[·•\-]?\s*[\dTIl|OSZB][\dTIl|OoSZB.,]{0,6}\s*\S{0,3}\s*$/.test(l.text) && /\s[·•\-]?\s*\d|[·•\-]\s*[TIl|OSZB]|\s(?:TT|T[0-9]|[0-9]T)\b/.test(l.text));
     if (top[1] && pi !== 1) {
       const ws = [...top[1].words];
       while (ws.length > 1) {
@@ -1074,8 +1105,12 @@ const MOCR = (() => {
       if (!r.gender && ws.length) { const l = ws[ws.length - 1], c = colorAt(im, { x: l.x + l.w, y: l.y - l.h * 0.2, w: l.h * 2.5, h: l.h * 1.4 }); if (c.pk > 0.04) r.gender = 'F'; else if (c.bl > 0.04) r.gender = 'M'; }
     }
     if (pi > 0) {
-      const m = top[pi].text.match(/^(.*?)\s*[·•\-]\s*(\d[\d.,]*)/);
+      const mapD = t => t.replace(/[Il|]/g, '1').replace(/T/g, '7').replace(/[Oo]/g, '0').replace(/S/g, '5').replace(/Z/g, '2').replace(/B/g, '8');
+      const tx = top[pi].text.replace(/(\s[·•\-]?\s*)([\dTIl|OoSZB][\dTIl|OoSZB.,]*)(?=\s*\S{0,3}\s*$)/, (_, p, t) => p + mapD(t));
+      const m = tx.match(/^(.*?)\s*[·•\-]?\s*(\d[\d.,]*)/);
+      r._kfix = tx !== top[pi].text;
       if (m) { r.pool = m[1].trim() || null; r.kakera = num(m[2]); }
+      const kw = m && (top[pi].words.find(w => mapD(w.t).replace(/\D/g, '') === m[2].replace(/\D/g, '')) || [...top[pi].words].reverse().find(w => /\d/.test(w.t))); if (kw) { const kt = mapD(kw.t), i0 = kt.search(/\d/), i1 = kt.search(/\d[^\d]*$/) + 1, cw = kw.w / Math.max(1, kt.length); r._kw = { x: kw.x + Math.max(0, i0) * cw, y: kw.y, w: Math.max(cw, (i1 - Math.max(0, i0)) * cw), h: Math.max(kw.h, top[pi].h) }; } if (typeof window === 'object' && window.__KDBG) window.__KDBG.push({ kw: r._kw });
     }
     if (r.kakera == null) { const k = top.slice(2, 6).find(l => /^\s*\d[\d.,]*\s*\S{0,3}\s*$/.test(l.text)); if (k) r.kakera = num(k.text); }
     // anchor: the number right before the coloured kakera emoji
@@ -1268,10 +1303,15 @@ const MOCR = (() => {
     if (kind === 'discord') {
       r = discord(L, im, ctx);
       const lk = L.filter(l => /^\s*(likes?|claims?)\s*:?\s*#/i.test(l.text)).pop();
-      if (lk && !r.pool) {
+      if (lk && !r.pool) { delete r.gender;
         const y1 = box2 ? box2.y0 - 1 : lk.y1 + lk.h * 3, k = await kakRead(im, encode, Math.max(0, lk.y - 2), y1, Math.max(0, lk.x - 4), Math.min(im.width - 1, lk.x + im.width * 0.6), (lk.y + lk.y1) / 2);
         if (k != null) r.kakera = k;
       }
+      if (r._kw && r.pool) {
+        const q = r._kw, h = q.h, k = await kakRead(im, encode, Math.max(0, q.y - h * 0.5), Math.min(im.height - 1, q.y + h * 1.6), Math.max(0, q.x - h * 0.5), Math.min(im.width - 1, q.x + q.w + h * 1.5), Math.max(0, q.y - h * 0.5));
+        if (k != null && (r.kakera == null || r._kfix || String(k).length === String(r.kakera).length)) r.kakera = k;
+      }
+      delete r._kw; delete r._kfix;
     }
     else if (kind === 'site') r = site(L, im, ctx, box);
     else if (kind === 'list') r = { kind: 'list', ...listFrom(linesToRows(L, im), ctx), kind2: 'list' };
@@ -1303,7 +1343,7 @@ const MOCR = (() => {
     r.text = T;
     return r;
   }
-  return { init, read, listText, listFrom, linesToRows, fix, sim, nrm, _kak: kakRead };
+  return { init, read, listText, listFrom, linesToRows, fix, sim, nrm, _kak: kakRead, _seg: kakSeg, _s17: oneSeven };
 })();
 if (typeof module === 'object' && module.exports) module.exports = MOCR;
 /* MOCR_END */
@@ -1515,6 +1555,7 @@ input,select,textarea{font-size:16px}
 .crl{display:flex;flex-wrap:wrap;gap:6px}.crl span{display:inline-flex;gap:6px;align-items:baseline;border:1px solid var(--line);border-radius:999px;padding:4px 12px;font-size:13px;color:var(--mute)}.crl b{color:var(--ink)}
 .tsl{margin:4px 0 0;font-size:12px;color:var(--mute)}
 .prn{font-style:normal;display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 6px;margin-left:6px;border-radius:999px;background:#e5484d;color:#fff;font-size:12px;font-weight:700}.prn[hidden]{display:none}.amgb .prn{position:absolute;top:-6px;right:-6px;margin:0}.amgb{position:fixed}
+.rail .rtr{position:relative;color:#1aa39a;border-color:rgba(26,163,154,.5)}.rail .rtr[hidden]{display:none}.rail .rtr[aria-pressed=true]{background:#1aa39a;border-color:#1aa39a;color:#fff}.rail .rtr .prn{position:absolute;top:-4px;right:-4px;margin:0}.pnb.on{background:#1aa39a!important}.pnc{position:absolute;left:8px;top:8px;padding:2px 7px;border-radius:999px;background:rgb(0 0 0 / .65);color:#fff;font-size:12px;font-weight:700}.trg{margin-top:14px}.trg .pvh{display:flex;align-items:center;gap:8px}.trg .pvh small{color:var(--mute);font-weight:600}.trw{font:inherit;font-weight:800}.pinb{margin-bottom:12px}.pinb .prr{display:flex;align-items:center;gap:10px}.pinb .prb{flex:1}
 .prpop{position:fixed;top:16px;left:50%;transform:translateX(-50%);z-index:60;width:min(420px,calc(100vw - 24px));background:var(--panel);border:1px solid var(--rose);border-radius:16px;padding:10px 12px;box-shadow:0 20px 50px rgb(0 0 0 / .4);display:grid;gap:6px}
 .prpop small{color:var(--mute);font-size:12px;padding-left:4px}.prz{position:absolute;top:4px;right:6px;min-height:0;padding:2px 8px;border:0;background:none;font-size:20px;color:var(--mute)}
 .prg{display:flex;gap:10px;align-items:center;text-align:left;background:none;border:0;padding:4px 28px 4px 2px;min-height:0;font-weight:400;font-size:14px;color:var(--ink)}
@@ -1560,7 +1601,7 @@ const NET = (() => {
     if (/nao apaga voce/i.test(m)) return 'Seu próprio perfil não dá pra apagar aqui.';
     if (/ja tem proposta/i.test(m)) return 'Você já mandou proposta por esse. Espere a resposta.';
     if (/nao e dele|nao e seu|nao pode/i.test(m)) return 'Essa proposta não vale mais.';
-    if (/could not find the (function|table)|PGRST20[25]|propostas.*does not exist/i.test(m)) return 'Falta rodar o SQL novo no Supabase.';
+    if (/could not find the (function|table)|PGRST20[25]|(propostas|interesses).*does not exist/i.test(m)) return 'Falta rodar o SQL novo no Supabase.';
     if (/duplicate|perfis_nome_key|unique/i.test(m)) return 'Esse nome já é de outra pessoa.';
     if (/not confirmed/i.test(m)) return 'Quem cuida do site precisa desligar "Confirm email" no Supabase.';
     if (/rate limit|too many/i.test(m)) return 'Muitas tentativas. Espere um pouco.';
@@ -1641,7 +1682,8 @@ const NET = (() => {
     duplas: () => rest('GET', 'duplas?select=id,a,b,por,em&order=em.desc'),
     duplaAdd: l => rest('POST', 'duplas', { a: l[0], b: l.slice(1), por: me.id }, 'return=representation').then(r => r && r[0]),
     duplaDel: id => rest('DELETE', `duplas?id=eq.${enc(id)}`),
-    props: () => rest('GET', 'propostas?select=id,de,para,alvo,tipo,kakera,oferta,ofertas,status,visto,em,resp&order=em.desc&limit=300')
+    props: () => rest('GET', 'propostas?select=id,de,para,alvo,tipo,kakera,oferta,ofertas,status,visto,em,resp&order=em.desc&limit=300'),
+    pins: () => rest('GET', 'interesses?select=id,de,para,alvo,visto,em&order=em.desc&limit=500')
   };
 
   /* ---------- prévia ---------- */
@@ -1670,6 +1712,15 @@ const NET = (() => {
       }
       if (n === 'responder') { const x = one(a.p_id); if (!x || x.para !== me.id || x.status !== 'aberta') throw new Error(pt('nao pode')); x.status = a.p_aceita ? 'aceita' : 'recusada'; x.resp = new Date().toISOString(); return null; }
       if (n === 'cancelar') { const x = one(a.p_id); if (!x || x.de !== me.id || x.status !== 'aberta') throw new Error(pt('nao pode')); x.status = 'cancelada'; x.resp = new Date().toISOString(); return null; }
+      if (n === 'pinar') {
+        const I = DEMO.pins = DEMO.pins || [];
+        if (a.p_para === me.id) throw new Error(pt('nao pode'));
+        const k = I.findIndex(x => x.de === me.id && x.para === a.p_para && x.alvo === a.p_alvo);
+        if (!a.p_on) { if (k >= 0) I.splice(k, 1); return null; }
+        if (k < 0) I.unshift({ id: Date.now() + I.length, de: me.id, para: a.p_para, alvo: a.p_alvo, visto: false, em: new Date().toISOString() });
+        return null;
+      }
+      if (n === 'pins_vi') { for (const x of DEMO.pins || []) if (x.para === me.id) x.visto = true; return null; }
       if (n === 'ja_vi') { for (const x of P) if (x.de === me.id && x.status !== 'aberta') x.visto = true; return null; }
       const adm = me && me.nome === 'lotteatt';
       if (n === 'sou_admin') return adm;
@@ -1687,7 +1738,8 @@ const NET = (() => {
     duplas: async () => DEMO.duplas.slice(),
     duplaAdd: async l => { const d = { id: Date.now(), a: l[0], b: l.slice(1), por: me.id, em: new Date().toISOString() }; DEMO.duplas.unshift(d); return d; },
     duplaDel: async id => { DEMO.duplas = DEMO.duplas.filter(d => d.id !== id); },
-    props: async () => (DEMO.props || []).filter(x => x.de === me.id || x.para === me.id).map(x => ({ ...x }))
+    props: async () => (DEMO.props || []).filter(x => x.de === me.id || x.para === me.id).map(x => ({ ...x })),
+    pins: async () => (DEMO.pins || []).filter(x => x.de === me.id || x.para === me.id).map(x => ({ ...x }))
   };
   const B = mode === 'sb' ? SB : mode === 'demo' ? DM : null;
 
@@ -1711,7 +1763,7 @@ const NET = (() => {
     doc: (uid, id) => B.doc(uid, id), docSet: (id, d) => B.docSet(id, d), rpc: (n, a) => B.rpc(n, a),
     fotos: () => B.fotos(), fotoSet: (l, e) => B.fotoSet(l, e),
     duplas: () => B.duplas(), duplaAdd: l => B.duplaAdd(l), duplaDel: id => B.duplaDel(id),
-    props: () => B.props()
+    props: () => B.props(), pins: () => B.pins()
   };
   /* o app pede estas peças como pedia ao Claude */
   const never = new Promise(() => {});
@@ -1864,7 +1916,8 @@ const KA = '<svg class="kai" aria-hidden="true"><use href="#ka"/></svg>';
 const picUrl = p => !p ? '' : p.startsWith('a:') ? NET.url(p.slice(2)) : p.startsWith('d:') ? p.slice(2) : '';
 const status = t => { $('status').textContent = t; };
 function dedupe(l){ const m = new Map(), o = []; for (const i of l) { if (!i || !i.id) continue; const a = m.get(i.id); if (!a) { m.set(i.id, i); o.push(i); continue; } for (const k of Object.keys(i)) if (a[k] == null || a[k] === '') a[k] = i[k]; } return o; }
-function reindex(){ if (new Set(items.map(i => i && i.id)).size !== items.length) items = dedupe(items); byId = new Map(items.map(i => [i.id, i])); }
+function reindex(){ if (new Set(items.map(i => i && i.id)).size !== items.length) items = dedupe(items); for (const i of items) if (i && i.g && i.rc != null && i.po == null && i.rs == null && !i.gm) { delete i.g; GFIX = true; } byId = new Map(items.map(i => [i.id, i])); }
+let GFIX = false;
 
 /* busca tolerante e franquias */
 let allSeries = [], fsv = '', spOpen = new Set(), spAct = -1, openG = new Set();
@@ -2108,7 +2161,7 @@ function openRos(sk, n){
   openEd(null); edRos = { sk, n };
   const o = m.own && m.own[MP.norm(n)];
   $('fn').value = n; $('fse').value = sk; $('fse').readOnly = true;
-  $('fk').parentElement.hidden = $('fqt').parentElement.hidden = true;
+  $('fk').parentElement.hidden = $('fqt').parentElement.hidden = $('fg').parentElement.hidden = true;
   $('finfo').textContent = o === undefined ? '' : o === ME ? 'Seu' : o ? 'De ' + o : 'Solteiro';
   $('del').hidden = false; $('del').textContent = 'Tirar da série';
   $('dweb').hidden = false; dWeb({ n, s: sk }); $('dmud').hidden = true;
@@ -2408,7 +2461,7 @@ async function boot(){
     const xp = snap.docs.find(x => x.id === 'x-prof');
     if (xp) { prof = cleanProf(xp.data().prof); lastMeta['x-prof'] = JSON.stringify({ prof }); renderTower(); renderTop(); }
     loaded = !snap.metadata.fromCache;
-    if (remote.length || xs || xw) { items = remote; reindex(); if (items.length !== remote.length) setTimeout(save, 0); cacheLocal(); render(); $('imp').open = !items.length; status('Tudo salvo'); }
+    if (remote.length || xs || xw) { items = remote; reindex(); if (items.length !== remote.length) setTimeout(save, 0); cacheLocal(); render(); if (GFIX) { GFIX = false; save(); } $('imp').open = !items.length; status('Tudo salvo'); }
     else if ((items.length || wish.length) && loaded) save();
     else status(loaded ? 'Pronto pra importar' : 'Mostrando a cópia deste navegador');
   } catch (e) { clearTimeout(timer); status('Não consegui abrir o salvamento online. O que você fizer fica neste navegador.'); col = null; }
@@ -2428,6 +2481,7 @@ function merge(list){
       const c = items.filter(i => MP.norm(i.n) === nn && i.s && MP.norm(i.s) !== ns && ns.startsWith(MP.norm(i.s)));
       if (c.length === 1) { o = c[0]; o.s = r.series; o.id = id; if (r.kakera != null) o.k = r.kakera; delete o.nf; }
     }
+    if (o && r.series) { const nn = MP.norm(r.name), ns = MP.norm(r.series); for (const c of items.filter(i => i !== o && MP.norm(i.n) === nn && i.s && MP.norm(i.s) !== ns && ns.startsWith(MP.norm(i.s)))) { for (const f of ['pic', 'rc', 'rl', 'po', 'q', 'mu', 'fav', 'nf']) if (c[f] != null && c[f] !== '' && (o[f] == null || o[f] === '')) o[f] = c[f]; if (o.pic) delete o.nf; items.splice(items.indexOf(c), 1); } }
     if (o) { if (r.kakera != null && o.k !== r.kakera) { o.k = r.kakera; upd++; } else if (r.kakera != null) upd++; }
     else { const it = { id, n: r.name, s: r.series, k: r.kakera, pic: '', at: now + add }; items.push(it); add++; }
     reindex();
@@ -2476,15 +2530,15 @@ function showPic(){
 let delArm = false;
 function openEd(it){
   editing = it; editPic = undefined; editFacts = null; delArm = false; edRos = null;
-  $('fn').readOnly = $('fse').readOnly = false; $('fk').parentElement.hidden = $('fqt').parentElement.hidden = false; $('dmud').hidden = false;
+  $('fn').readOnly = $('fse').readOnly = false; $('fk').parentElement.hidden = $('fqt').parentElement.hidden = $('fg').parentElement.hidden = false; $('dmud').hidden = false; $('fg').value = it?.g || ''; edG = it?.g || '';
   $('fn').value = it?.n || ''; $('fse').value = it?.s || ''; $('fk').value = it?.k ?? ''; $('fqt').value = it?.q || '';
   $('del').hidden = !it; $('del').textContent = 'Remover'; $('fmsg').textContent = '';
-  $('finfo').textContent = it ? [it.po || '', it.g ? GTXT[it.g] : '', it.rc != null ? 'Rank de claim #' + fmt(it.rc) : '', it.rl != null ? 'Rank de like #' + fmt(it.rl) : '', it.rs != null ? 'Rank no mudae.net #' + fmt(it.rs) : ''].filter(Boolean).join(' · ') : '';
+  $('finfo').textContent = it ? [it.po || '', it.rc != null ? 'Rank de claim #' + fmt(it.rc) : '', it.rl != null ? 'Rank de like #' + fmt(it.rl) : '', it.rs != null ? 'Rank no mudae.net #' + fmt(it.rs) : ''].filter(Boolean).join(' · ') : '';
   $('dweb').hidden = !it; $('dstat').textContent = ''; $('dimt').hidden = $('diml').hidden = true; $('dmud').open = false;
   if (it) { dWeb(it); $('dimt').value = '$im ' + it.n; $('dim').textContent = 'Copiar $im ' + (it.n.length > 24 ? it.n.slice(0, 22) + '…' : it.n); }
   edTok++; showPic(); $('dlg').hidden = false; $('fn').focus();
 }
-let edTok = 0, editFacts = null;
+let edTok = 0, editFacts = null, edG = '';
 function dWeb(it){
   $('dwebl').href = webOf(it); $('dmu').value = it.mu || '';
   $('dmus').textContent = it.mu ? 'Link do perfil guardado ✓' : 'Guardar link do perfil';
@@ -2537,6 +2591,7 @@ $('form').onsubmit = e => {
   Object.assign(it, { id, n, s, k }); if (editPic !== undefined) { it.pic = editPic; delete it.pu; }
   if (editFacts && editPic !== undefined && editPic !== '') { const fk = editFacts.k; addFacts(it, { ...editFacts, k: null }); if (fk != null && isMe(editFacts.owner) && kv === '' ) it.k = fk; }
   const qv = $('fqt').value.trim().slice(0, 300); if (qv) it.q = qv; else delete it.q;
+  const gv = $('fg').value; if (gv !== edG) { if (gv) it.g = gv; else delete it.g; it.gm = 1; }
   if (!editing) items.push(it);
   reindex(); closeEd(); render(); save();
 };
@@ -3578,7 +3633,7 @@ async function loadFriends(force){
       if (VIEW === p.id) renderAmigos();
     }
     frLoaded = true; buildOwners();
-    A.renderWish(); if (cur() === 'amigos' && !$('pvedw')) renderAmigos(); novBadge();
+    A.renderWish(); if (cur() === 'amigos' && !$('pvedw')) renderAmigos(); novBadge(); trBtn();
   })().finally(() => { frLoading = null; });
   return frLoading;
 }
@@ -3689,12 +3744,20 @@ function cmpHTML(c, nome){
   const sa = [...a.keys()].filter(k => !b.has(k)).length, sb = [...b.keys()].filter(k => !a.has(k)).length;
   return `<div class="cmp"><p class="note">${fmt(com.length)} séries em comum · ${fmt(sa)} só suas · ${fmt(sb)} só de @${esc(nome)}</p>${com.length ? `<table><thead><tr><th>Série</th><th>Você</th><th>@${esc(nome)}</th></tr></thead><tbody>${com.slice(0, 30).map(([s, x, y]) => `<tr><td>${esc(s)}</td><td${x > y ? ' class="w"' : ''}>${fmt(x)}</td><td${y > x ? ' class="w"' : ''}>${fmt(y)}</td></tr>`).join('')}</tbody></table>` : ''}</div>`;
 }
-function amtBar(){ return `<div class="amt" role="tablist">${[['perfis', 'Perfis'], ['trocas', 'Trocas'], ['propostas', 'Propostas'], ['servidor', 'Servidor']].map(([k, l]) => `<button type="button" role="tab" data-amt="${k}" aria-selected="${AMTAB === k}">${l}${k === 'propostas' && prCount() ? `<i class="prn">${prCount()}</i>` : ''}</button>`).join('')}</div>`; }
+function amtBar(){ return `<div class="amt" role="tablist">${[['perfis', 'Perfis'], ['trocas', 'Trocas'], ['propostas', 'Propostas'], ['servidor', 'Servidor']].map(([k, l]) => `<button type="button" role="tab" data-amt="${k}" aria-selected="${AMTAB === k}">${l}${k === 'propostas' && prCount() ? `<i class="prn">${prCount()}</i>` : ''}${k === 'trocas' && pinNew().length ? `<i class="prn">${pinNew().length}</i>` : ''}</button>`).join('')}</div>`; }
 function trocaGrid(){
-  const qt = toks(SQ.t), mine = mineIds(), wk = wishKeys(), out = [];
-  for (const p of people()) for (const i of p.items) if (offer(p, i.id) && fz(qt, i.n + ' ' + (i.s || ''))) out.push([p, i]);
-  out.sort((x, y) => (y[1].k || 0) - (x[1].k || 0));
-  return out.length ? out.slice(0, 240).map(([p, i]) => fcard(i, p.me ? null : mine, p.me ? null : wk, { troca: p.troca, venda: p.venda, dono: p.me ? 'você' : '@' + p.nome, uid: p.id })).join('') : '<div class="empty">Ninguém marcou nada ainda.</div>';
+  const qt = toks(SQ.t), mine = mineIds(), wk = wishKeys(), gs = [];
+  for (const p of people()) {
+    const l = p.items.filter(i => offer(p, i.id) && fz(qt, i.n + ' ' + (i.s || ''))).sort((a, b) => (b.k || 0) - (a.k || 0));
+    if (l.length) gs.push([p, l]);
+  }
+  gs.sort((a, b) => (a[0].me - b[0].me) || b[1].length - a[1].length);
+  return gs.length ? gs.map(([p, l]) => `<div class="trg"><h3 class="pvh">${p.me ? 'Você' : `<button type="button" class="lnk trw" data-open="${esc(p.id)}">@${esc(p.nome)}</button>`}<small>${fmt(l.length)}</small></h3><div class="grid">${l.slice(0, 120).map(i => fcard(i, p.me ? null : mine, p.me ? null : wk, { troca: p.troca, venda: p.venda, uid: p.id, own: p.me, tro: true })).join('')}</div></div>`).join('') : '<div class="empty">Ninguém marcou nada ainda.</div>';
+}
+function pinsHTML(){
+  const l = (PINS || []).filter(x => x.para === ME.id);
+  if (!l.length) return '';
+  return `<div class="sbx pinb"><h3>Interessados</h3>${l.slice(0, 12).map(x => `<div class="prr${x.visto ? '' : ' op'}"><div class="prp">${prThumb(itemOf(x.para, x.alvo), x.alvo)}</div><div class="prb"><span>${pinText(x)}</span></div><button type="button" class="lnk" data-open="${esc(x.de)}">Ver perfil</button></div>`).join('')}${l.length > 12 ? `<small>e mais ${l.length - 12}</small>` : ''}</div>`;
 }
 function whoRes(){
   const qt = toks(SQ.q); if (!qt.length) return '';
@@ -3725,7 +3788,29 @@ function srvHTML(){
   </div>`;
 }
 /* ---------- propostas de compra e troca ---------- */
-let PROPS = null, PROPERR = '', PRSEEN = new Set();
+let PROPS = null, PROPERR = '', PRSEEN = new Set(), PINS = null;
+const pinNew = () => (PINS || []).filter(x => x.para === ME.id && !x.visto);
+const pinMine = () => new Set((PINS || []).filter(x => x.de === ME.id).map(x => x.para + '|' + x.alvo));
+const pinTo = (uid, cid) => (PINS || []).filter(x => x.para === uid && x.alvo === cid);
+const pinText = x => `<b>${esc(nomeDe(x.de))}</b> tem interesse no seu <b>${esc(nmOf(itemOf(x.para, x.alvo), x.alvo))}</b>`;
+const anyOffer = () => people().some(p => p.items.some(i => offer(p, i.id)));
+function trBtn(){
+  const b = $('trcb'); if (!b || !ME) return;
+  b.hidden = !anyOffer();
+  let n = b.querySelector('.prn'); if (!n) { n = document.createElement('i'); n.className = 'prn'; b.appendChild(n); }
+  const k = pinNew().length; n.textContent = k; n.hidden = !k;
+  b.setAttribute('aria-pressed', String(cur() === 'amigos' && AMTAB === 'trocas' && !VIEW));
+}
+function openTrocas(){ AMTAB = 'trocas'; VIEW = null; closeEditor(); if (location.hash !== '#amigos') { location.hash = 'amigos'; A.tab(); } else renderAmigos(); trBtn(); window.scrollTo({ top: $('pane-amigos').offsetTop - 20, behavior: 'smooth' }); }
+async function pinAct(uid, cid){
+  const on = !pinMine().has(uid + '|' + cid);
+  PINS = PINS || [];
+  if (on) PINS.unshift({ id: -Date.now(), de: ME.id, para: uid, alvo: cid, visto: false, em: new Date().toISOString() });
+  else PINS = PINS.filter(x => !(x.de === ME.id && x.para === uid && x.alvo === cid));
+  renderKeep();
+  try { await NET.rpc('pinar', { p_para: uid, p_alvo: cid, p_on: on }); } catch (e) { PROPERR = e.message || 'Não deu certo.'; }
+  await loadProps(); renderKeep();
+}
 const prSeenKey = () => 'mudae-prv-' + (ME && ME.id);
 const prIn = () => (PROPS || []).filter(x => x.para === ME.id && x.status === 'aberta');
 const prAns = () => (PROPS || []).filter(x => x.de === ME.id && (x.status === 'aceita' || x.status === 'recusada') && !x.visto);
@@ -3765,20 +3850,23 @@ function prBadge(){
 }
 function openProps(){ AMTAB = 'propostas'; VIEW = null; closeEditor(); if (location.hash !== '#amigos') { location.hash = 'amigos'; A.tab(); } else renderAmigos(); window.scrollTo({ top: $('pane-amigos').offsetTop - 20, behavior: 'smooth' }); }
 function prPop(){
-  const nw = [...prIn(), ...prAns()].filter(x => !PRSEEN.has(x.id + x.status));
+  const nw = [...prIn(), ...prAns()].filter(x => !PRSEEN.has(x.id + x.status)), np = pinNew().filter(x => !PRSEEN.has('p' + x.id));
   const old = $('prpop'); if (old) old.remove();
-  if (!nw.length) return;
+  if (!nw.length && !np.length) return;
   const w = document.createElement('div'); w.id = 'prpop'; w.className = 'prpop'; w.setAttribute('role', 'status');
-  w.innerHTML = `<button type="button" class="prz" aria-label="Fechar">×</button>${nw.slice(0, 3).map(x => `<button type="button" class="prg">${prThumb(itemOf(x.para, x.alvo), x.alvo)}<span>${prText(x)}</span></button>`).join('')}${nw.length > 3 ? `<small>e mais ${nw.length - 3}</small>` : ''}`;
-  w.onclick = e => { for (const x of nw) PRSEEN.add(x.id + x.status); try { localStorage.setItem(prSeenKey(), JSON.stringify([...PRSEEN].slice(-500))); } catch (err) {} w.remove(); if (!e.target.closest('.prz')) openProps(); };
+  const rows = [...nw.map(x => ['pr', x]), ...np.map(x => ['pin', x])];
+  w.innerHTML = `<button type="button" class="prz" aria-label="Fechar">×</button>${rows.slice(0, 3).map(([t, x]) => `<button type="button" class="prg" data-k="${t}">${prThumb(itemOf(x.para, x.alvo), x.alvo)}<span>${t === 'pin' ? pinText(x) : prText(x)}</span></button>`).join('')}${rows.length > 3 ? `<small>e mais ${rows.length - 3}</small>` : ''}`;
+  w.onclick = e => { for (const x of nw) PRSEEN.add(x.id + x.status); for (const x of np) PRSEEN.add('p' + x.id); try { localStorage.setItem(prSeenKey(), JSON.stringify([...PRSEEN].slice(-500))); } catch (err) {} w.remove(); if (e.target.closest('.prz')) return; const g = e.target.closest('.prg'); if ((g && g.dataset.k === 'pin') || (!g && !nw.length)) openTrocas(); else openProps(); };
   document.body.appendChild(w);
 }
 async function loadProps(){
   if (!PRSEEN.size) { try { PRSEEN = new Set(JSON.parse(localStorage.getItem(prSeenKey()) || '[]')); } catch (e) {} }
   const was = JSON.stringify(PROPS);
+  const wp = JSON.stringify(PINS);
   try { PROPS = (await NET.props()) || []; PROPERR = ''; } catch (e) { PROPERR = e.message || 'Não deu certo.'; PROPS = PROPS || []; }
-  prBadge(); prPop();
-  if (was !== JSON.stringify(PROPS) && !VIEW && cur() === 'amigos' && !$('prm')) renderKeep();
+  try { PINS = (await NET.pins()) || []; } catch (e) { PROPERR = PROPERR || e.message || 'Não deu certo.'; PINS = PINS || []; }
+  prBadge(); trBtn(); prPop();
+  if ((was !== JSON.stringify(PROPS) || wp !== JSON.stringify(PINS)) && !VIEW && cur() === 'amigos' && !$('prm')) renderKeep();
 }
 async function prAct(id, what){
   try {
@@ -3823,12 +3911,12 @@ function propor(uid, cid){
   draw();
 }
 function renderAmigos(){
-  const el = $('amg');
+  const el = $('amg'); setTimeout(trBtn);
   if (!VIEW) {
     const list = PERFIS.length ? PERFIS : [{ id: ME.id, nome: ME.nome, resumo: resumo() }];
     const mine = list.find(p => p.id === ME.id) || { id: ME.id, nome: ME.nome };
     mine.resumo = resumo();
-    if (AMTAB === 'trocas') { el.innerHTML = `${amtBar()}${trocasHTML()}<div class="ftb"><input id="tq" type="search" placeholder="Buscar" value="${esc(SQ.t)}"></div><div class="grid" id="tgrid">${trocaGrid()}</div>`; $('tq').oninput = e => { SQ.t = e.target.value; $('tgrid').innerHTML = trocaGrid(); }; return; }
+    if (AMTAB === 'trocas') { const nw = pinNew(); el.innerHTML = `${amtBar()}${PROPERR ? `<p class="note">${esc(PROPERR)}</p>` : ''}${pinsHTML()}${trocasHTML()}<div class="ftb"><input id="tq" type="search" placeholder="Buscar" value="${esc(SQ.t)}"></div><div id="tgrid">${trocaGrid()}</div>`; $('tq').oninput = e => { SQ.t = e.target.value; $('tgrid').innerHTML = trocaGrid(); }; if (nw.length) { for (const x of nw) x.visto = true; NET.rpc('pins_vi').catch(() => {}); } trBtn(); return; }
     if (AMTAB === 'propostas') { el.innerHTML = amtBar() + propsHTML(); if (prAns().length) { for (const x of prAns()) x.visto = true; NET.rpc('ja_vi').catch(() => {}); prBadge(); } return; }
     if (AMTAB === 'servidor') { el.innerHTML = amtBar() + srvHTML(); $('sq').oninput = e => { SQ.q = e.target.value; $('sqr').innerHTML = whoRes(); }; return; }
     el.innerHTML = `${amtBar()}${ADM ? '<div class="row"><button type="button" id="admb">Painel do dono</button></div>' : ''}<div class="pfs">${[mine, ...list.filter(p => p.id !== ME.id)].map(p => pfCard(p, p.id === ME.id)).join('')}</div>${list.length < 2 ? '<p class="note">Quando os amigos criarem perfil, eles aparecem aqui.</p>' : ''}`;
@@ -3878,8 +3966,10 @@ function fcard(i, mine, wk, op){
   op = op || {};
   const u = picOfItem(i), tr = op.troca && op.troca.has(i.id), vd = !tr && op.venda && op.venda.has(i.id);
   const tags = [!op.own && mine && mine.has(i.id) ? '<em class="ftg eu">você tem</em>' : '', !op.own && wk && inWish(i, wk) ? '<em class="ftg ws">wishlist</em>' : '', tr ? '<em class="ftg tr">pra troca</em>' : '', vd ? '<em class="ftg tr">à venda</em>' : '', op.dono ? `<em class="ftg dn">${esc(op.dono)}</em>` : ''].join('');
-  const act = op.own ? `<span class="fact">${op.mv ? `<button type="button" class="mvb" data-id="${esc(i.id)}" data-d="-1" aria-label="Mover pra trás">‹</button><button type="button" class="mvb" data-id="${esc(i.id)}" data-d="1" aria-label="Mover pra frente">›</button>` : ''}<button type="button" class="fxb${op.fix === i.id ? ' on' : ''}" data-id="${esc(i.id)}">${op.fix === i.id ? 'Fixado' : 'Fixar'}</button><button type="button" class="tcb${tr || vd ? ' on' : ''}" data-id="${esc(i.id)}" title="Aparece em Amigos, Trocas">${vd ? 'À venda' : tr ? 'Pra troca' : 'Ofertar'}</button></span>` : op.uid && op.uid !== ME.id ? `<span class="fact"><button type="button" class="ppb" data-u="${esc(op.uid)}" data-id="${esc(i.id)}">Propor</button></span>` : '';
-  return `<div class="card${i.fav ? ' fav' : ''}"><div class="ph">${u ? `<img loading="lazy" alt="" draggable="false" src="${esc(u)}">` : `<span class="ini">${esc(i.n.trim().slice(0, 1).toUpperCase())}</span>`}${i.q ? `<span class="qd" tabindex="0" role="button" aria-label="Frase de ${esc(i.n)}"><span class="qb">“${esc(i.q)}”</span></span>` : ''}${i.k != null ? `<span class="kb"><svg><use href="#ka"/></svg>${fmt(i.k)}</span>` : ''}${act}</div><div class="meta"><b>${esc(i.n)}</b><span>${esc(i.s || '')}</span>${tags ? `<div class="mx">${tags}</div>` : ''}</div></div>`;
+  const act = op.own ? `<span class="fact">${op.mv ? `<button type="button" class="mvb" data-id="${esc(i.id)}" data-d="-1" aria-label="Mover pra trás">‹</button><button type="button" class="mvb" data-id="${esc(i.id)}" data-d="1" aria-label="Mover pra frente">›</button>` : ''}${op.tro ? '' : `<button type="button" class="fxb${op.fix === i.id ? ' on' : ''}" data-id="${esc(i.id)}">${op.fix === i.id ? 'Fixado' : 'Fixar'}</button>`}<button type="button" class="tcb${tr || vd ? ' on' : ''}" data-id="${esc(i.id)}" title="Aparece em Trocas">${vd ? 'À venda' : tr ? 'Pra troca' : 'Ofertar'}</button></span>` : op.uid && op.uid !== ME.id ? `<span class="fact">${tr || vd ? `<button type="button" class="pnb${pinMine().has(op.uid + '|' + i.id) ? ' on' : ''}" data-u="${esc(op.uid)}" data-id="${esc(i.id)}" aria-pressed="${pinMine().has(op.uid + '|' + i.id)}" title="Tenho interesse">📌</button>` : ''}<button type="button" class="ppb" data-u="${esc(op.uid)}" data-id="${esc(i.id)}">Propor</button></span>` : '';
+  const np = (op.own || op.uid === ME.id) && (tr || vd) ? pinTo(ME.id, i.id) : [];
+  const pinc = np.length ? `<span class="pnc" title="${esc(np.map(x => nomeDe(x.de)).join(', '))}">📌 ${np.length}</span>` : '';
+  return `<div class="card${i.fav ? ' fav' : ''}"><div class="ph">${u ? `<img loading="lazy" alt="" draggable="false" src="${esc(u)}">` : `<span class="ini">${esc(i.n.trim().slice(0, 1).toUpperCase())}</span>`}${i.q ? `<span class="qd" tabindex="0" role="button" aria-label="Frase de ${esc(i.n)}"><span class="qb">“${esc(i.q)}”</span></span>` : ''}${i.k != null ? `<span class="kb"><svg><use href="#ka"/></svg>${fmt(i.k)}</span>` : ''}${pinc}${act}</div><div class="meta"><b>${esc(i.n)}</b><span>${esc(i.s || '')}</span>${tags ? `<div class="mx">${tags}</div>` : ''}</div></div>`;
 }
 function fgrid(){
   const own = VIEW === ME.id, c = own ? { items: A.items, troca: TROCA, venda: VENDA } : FR.get(VIEW); if (!c) return;
@@ -3901,9 +3991,10 @@ $('amg').addEventListener('click', async e => {
   const fx = e.target.closest('.fxb'); if (fx) { e.stopPropagation(); await setLook({ ...LOOK, fix: LOOK.fix === fx.dataset.id ? '' : fx.dataset.id }); return; }
   const mv = e.target.closest('.mvb'); if (mv) { e.stopPropagation(); const ids = [...document.querySelectorAll('#pvfav .fxb')].map(x => x.dataset.id), n = ids.indexOf(mv.dataset.id), m = n + +mv.dataset.d; if (n < 0 || m < 0 || m >= ids.length) return; [ids[n], ids[m]] = [ids[m], ids[n]]; await setLook({ ...LOOK, fo: ids }); return; }
   const pp = e.target.closest('.ppb'); if (pp) { e.stopPropagation(); propor(pp.dataset.u, pp.dataset.id); return; }
+  const pn = e.target.closest('.pnb'); if (pn) { e.stopPropagation(); await pinAct(pn.dataset.u, pn.dataset.id); return; }
   const pa = e.target.closest('[data-pra]'); if (pa) { e.stopPropagation(); await prAct(+pa.dataset.id, pa.dataset.pra); return; }
-  const tc = e.target.closest('.tcb'); if (tc) { e.stopPropagation(); const id = tc.dataset.id; if (TROCA.has(id)) { TROCA.delete(id); VENDA.add(id); } else if (VENDA.has(id)) VENDA.delete(id); else TROCA.add(id); renderKeep(); try { await NET.docSet('x-troca', { ids: [...TROCA], venda: [...VENDA] }); } catch (err) {} return; }
-  const at = e.target.closest('[data-amt]'); if (at) { AMTAB = at.dataset.amt; renderAmigos(); return; }
+  const tc = e.target.closest('.tcb'); if (tc) { e.stopPropagation(); const id = tc.dataset.id; if (TROCA.has(id)) { TROCA.delete(id); VENDA.add(id); } else if (VENDA.has(id)) VENDA.delete(id); else TROCA.add(id); renderKeep(); trBtn(); try { await NET.docSet('x-troca', { ids: [...TROCA], venda: [...VENDA] }); } catch (err) {} return; }
+  const at = e.target.closest('[data-amt]'); if (at) { AMTAB = at.dataset.amt; renderAmigos(); trBtn(); return; }
   if (e.target.closest('#cmpb')) { CMP = !CMP; renderKeep(); return; }
   const op = e.target.closest('[data-open]'); if (op) { VIEW = op.dataset.open; fShown = 120; fstate.q = ''; fstate.f = ''; renderAmigos(); window.scrollTo({ top: $('pane-amigos').offsetTop - 20 }); return; }
   const b = e.target.closest('.pf[data-u]'); if (!b) return;
@@ -4085,12 +4176,15 @@ nv.addEventListener('mouseenter', () => { if (matchMedia('(hover:hover)').matche
 nv.addEventListener('mouseleave', () => { if (matchMedia('(hover:hover)').matches) novOpen(false); });
 nv.querySelector('.novb').onclick = () => novOpen(!nv.classList.contains('on'));
 
+{ const rail = document.querySelector('.rail'); if (rail) { const b = document.createElement('button'); b.type = 'button'; b.id = 'trcb'; b.className = 'rtr'; b.hidden = true; b.title = 'Trocas'; b.setAttribute('aria-pressed', 'false');
+  b.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h13l-3-3M20 16H7l3 3"/></svg><span>Trocas</span>';
+  b.onclick = openTrocas; rail.prepend(b); } }
 $('amgb').onclick = () => { location.hash = 'amigos'; A.tab(); window.scrollTo({ top: $('pane-amigos').offsetTop - 20, behavior: 'smooth' }); };
 window.ONTAB = t => {
   if (!ME) return;
   if (t !== 'amigos' && $('pvedw')) closeEditor();
   if (t === 'amigos') { renderAmigos(); loadFriends(); }
-  const ab = $('amgb'); if (ab) ab.setAttribute('aria-pressed', String(t === 'amigos'));
+  const ab = $('amgb'); if (ab) ab.setAttribute('aria-pressed', String(t === 'amigos')); trBtn();
 };
 
 /* ---------- primeira vez ---------- */
